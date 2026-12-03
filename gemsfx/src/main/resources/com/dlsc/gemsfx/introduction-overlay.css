@@ -1,0 +1,25 @@
+.introduction-overlay .introduction-veil {
+    -fx-background-color: rgba(0, 0, 0, 0.62);
+}
+
+.introduction-overlay .introduction-highlight {
+    -fx-border-color: #4a90e2;
+    -fx-border-width: 3;
+    -fx-border-radius: 0;
+}
+
+.introduction-overlay .introduction-card {
+    -fx-background-color: -fx-background;
+    -fx-background-radius: 8;
+    -fx-padding: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 16, 0.2, 0, 4);
+}
+
+.introduction-overlay .introduction-title {
+    -fx-font-size: 1.2em;
+    -fx-font-weight: bold;
+}
+
+.introduction-overlay .introduction-progress {
+    -fx-opacity: 0.7;
+}

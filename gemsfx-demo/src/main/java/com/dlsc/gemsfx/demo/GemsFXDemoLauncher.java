@@ -209,6 +209,7 @@ public class GemsFXDemoLauncher extends GemApplication {
             // --- Overlays & Dialogs ---------------------------------------------
             demo("Overlays & Dialogs", "Dialog Pane", DialogPaneApp::new),
             demo("Overlays & Dialogs", "Info Center", InfoCenterApp::new),
+            demo("Overlays & Dialogs", "Introduction Overlay", IntroductionOverlayApp::new),
             demo("Overlays & Dialogs", "Notification View", NotificationViewApp::new),
             demo("Overlays & Dialogs", "Pop Over", PopOverApp::new),
 

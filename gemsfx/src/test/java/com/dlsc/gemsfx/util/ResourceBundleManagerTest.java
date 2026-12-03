@@ -5,10 +5,14 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.MessageFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
@@ -117,6 +121,27 @@ public class ResourceBundleManagerTest {
 
         ResourceBundleManager.setLocale(Locale.FRENCH);
         assertEquals("Bonjour Duke", ResourceBundleManager.format("test-i18n", "hello.pattern", "Duke"));
+    }
+
+    @Test
+    public void introductionBundlesContainAllKeysAndFormatProgress() throws IOException {
+        Set<String> keys = Set.of("accessible.role-description", "back", "next", "finish", "skip", "progress");
+        for (String language : List.of("ar", "da", "de", "en", "es", "fi", "fr", "it",
+                "ja", "nl", "no", "pt", "sv", "uk", "zh")) {
+            String path = "introduction-overlay_" + language + ".properties";
+            Properties properties = new Properties();
+            try (InputStream stream = getClass().getClassLoader().getResourceAsStream(path)) {
+                assertTrue("Missing bundle: " + path, stream != null);
+                properties.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            }
+            assertEquals(path, keys, properties.stringPropertyNames());
+            for (String key : keys) {
+                assertTrue(path + ": empty " + key, !properties.getProperty(key).isBlank());
+            }
+            String progress = new MessageFormat(properties.getProperty("progress"), Locale.forLanguageTag(language))
+                    .format(new Object[]{"1", "2"});
+            assertTrue(path + ": " + progress, progress.contains("1") && progress.contains("2"));
+        }
     }
 
     private Map<ResourceBundleManager.BundleType, Set<String>> collectKeys(Pattern pattern) throws IOException {

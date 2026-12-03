@@ -1,4 +1,27 @@
 /* -----------------------------------------------------------------------
+ * introduction overlay
+ */
+.introduction-overlay .introduction-highlight {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.introduction-overlay .introduction-card {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 8;
+}
+
+.introduction-overlay .introduction-title,
+.introduction-overlay .introduction-description {
+    -fx-text-fill: -color-fg-default;
+}
+
+.introduction-overlay .introduction-progress {
+    -fx-text-fill: -color-fg-muted;
+    -fx-opacity: 1;
+}
+
+/* -----------------------------------------------------------------------
  * tree node view
  */
 .tree-node-cell {

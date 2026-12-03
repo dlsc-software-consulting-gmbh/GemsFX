@@ -95,12 +95,14 @@ public class AccessibilityTest extends FxTestBase {
         map.put("ScreensView", ScreensView::new);
         map.put("Skeleton", Skeleton::new);
         map.put("DockingPane", () -> new DockingContext(id -> java.util.Optional.empty(), pane -> null).createPane());
+        map.put("IntroductionOverlay", IntroductionOverlay::new);
 
         return map;
     }
 
     private static Map<String, AccessibleRole> expectedRoles() {
         Map<String, AccessibleRole> map = new LinkedHashMap<>();
+        map.put("IntroductionOverlay", AccessibleRole.PARENT);
 
         map.put("EmailField", AccessibleRole.TEXT_FIELD);
         map.put("SearchField", AccessibleRole.TEXT_FIELD);

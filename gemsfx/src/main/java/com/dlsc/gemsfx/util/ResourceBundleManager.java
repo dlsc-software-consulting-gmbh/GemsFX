@@ -106,6 +106,10 @@ public class ResourceBundleManager {
          */
         INFO_CENTER_VIEW("info-center-view"),
         /**
+         * Bundle type for introduction overlay resources.
+         */
+        INTRODUCTION_OVERLAY("introduction-overlay"),
+        /**
          * Bundle type for inner list view resources.
          */
         INNER_LIST_VIEW("inner-list-view"),
