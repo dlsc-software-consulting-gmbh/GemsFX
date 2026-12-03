@@ -1,6 +1,7 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.IntroductionOverlay;
+import com.dlsc.gemsfx.TextView;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -40,11 +41,10 @@ public class IntroductionOverlayApp extends GemApplication {
         BorderPane application = new BorderPane(content);
         application.setTop(toolbar);
 
-        Label customTitle = new Label("A custom step");
-        customTitle.getStyleClass().add("introduction-title");
-        Label customDescription = new Label("Steps can contain any JavaFX nodes, not just text.");
-        customDescription.setWrapText(true);
-        VBox customContent = new VBox(8, customTitle, customDescription, new Button("Example action"));
+        TextView customContent = new TextView(
+                "Your projects are listed here. Select one to see its details and continue where you left off.\n\n"
+                + "This introduction step uses a TextView with multiple lines of text. "
+                + "Resize the window to see how its height changes as the text wraps.");
 
         IntroductionOverlay overlay = new IntroductionOverlay();
         overlay.getSteps().addAll(
