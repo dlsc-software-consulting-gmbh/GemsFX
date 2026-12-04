@@ -1,6 +1,8 @@
 open module com.dlsc.gemsfx.showcase {
     requires java.logging;
     requires java.prefs;
+    // PDFBox discovers sun.misc.Unsafe reflectively for direct-buffer cleanup.
+    requires jdk.unsupported;
 
     requires com.dlsc.gemsfx;
     requires com.dlsc.gemsfx.demo;
