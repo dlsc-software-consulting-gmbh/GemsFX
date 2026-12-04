@@ -4,8 +4,7 @@
 [![Java Version](https://img.shields.io/badge/Java_Version-11+-ff69b4)](https://github.com/openjdk/jdk)
 [![JavaFX Version](https://img.shields.io/badge/JavaFX_Version-17+-brightgreen)](https://github.com/openjdk/jfx)
 
-> Install the GemsFX demo launcher locally via jdeploy: [https://www.jdeploy.com/~gemsfxdemo](https://www.jdeploy.com/~gemsfxdemo)
-> The demo will automatically update itself when new versions of GemsFX are released. You can also run the showcase application via Maven (see below).
+> Download and install the GemsFX showcase / demo application from the [latest GitHub release](https://github.com/dlsc-software-consulting-gmbh/GemsFX/releases/latest).
 
 # GemsFX
 
@@ -40,9 +39,8 @@ What you can do with it:
   as between the light, the dark and the system color scheme, which is a convenient way to check how
   the controls look in your own theme.
 
-Alternatively, the demo launcher can be installed locally via
-[jdeploy](https://www.jdeploy.com/~gemsfxdemo). It updates itself whenever a new version of GemsFX
-is released.
+Alternatively, download and install the showcase application from the
+[latest GitHub release](https://github.com/dlsc-software-consulting-gmbh/GemsFX/releases/latest).
 
 ## Controls
 

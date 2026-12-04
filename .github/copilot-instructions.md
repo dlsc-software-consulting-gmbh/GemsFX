@@ -28,7 +28,7 @@ mvn javafx:run -f gemsfx-demo/pom.xml -Dmain.class=com.dlsc.gemsfx.demo.FilterVi
 mvn javafx:run -f gemsfx-showcase/pom.xml
 ```
 
-CI runs: `./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`1
+CI runs: `xvfb-run -a ./mvnw -B verify`
 
 ## Architecture
 
