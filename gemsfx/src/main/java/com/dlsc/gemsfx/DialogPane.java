@@ -185,6 +185,7 @@ public class DialogPane extends StackPane {
         glassPane.fadeInOutProperty().bind(fadeInOutProperty());
         glassPane.fadeInOutDurationProperty().bind(animationDurationProperty());
         glassPane.hideProperty().bind(dialogs.emptyProperty());
+        glassPane.setEnableStageDragging(true);
 
         dialogs.addListener((ListChangeListener.Change<? extends Dialog<?>> change) -> {
             while (change.next()) {

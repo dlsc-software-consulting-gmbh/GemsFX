@@ -598,6 +598,7 @@ public class ShowcaseApp extends Application {
         glassPane.hideProperty().bind(dialogPane.showingDialogProperty().not());
         glassPane.fadeInOutProperty().bind(dialogPane.fadeInOutProperty());
         glassPane.fadeInOutDurationProperty().bind(dialogPane.getGlassPane().fadeInOutDurationProperty());
+        glassPane.setEnableStageDragging(true);
 
         StackPane stackPane = new StackPane(node, glassPane);
         stackPane.getStyleClass().add("glass-pane-wrapper");
