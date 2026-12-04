@@ -49,7 +49,7 @@
         <project.identifier>gemsfx</project.identifier>
         <project.github.repository>dlsc-software-consulting-gmbh/GemsFX</project.github.repository>
         <local.repository.path>/tmp/repository</local.repository.path>
-        <java.version>25</java.version>
+        <java.version>27</java.version>
         <javafx.version>27</javafx.version>
         <gemsfx.java.version>11</gemsfx.java.version>
         <gemsfx.javafx.version>17.0.16</gemsfx.javafx.version>
@@ -230,6 +230,17 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>extra-enforcer-rules</artifactId>
+                        <version>1.13.0</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
                 <version>0.8.0</version>
@@ -259,7 +270,7 @@
                 <configuration>
                     <failOnError>true</failOnError>
                     <force>true</force>
-                    <source>25</source>
+                    <source>${java.version}</source>
                     <windowtitle>GemsFX API</windowtitle>
                     <additionalJOption>-J-Djavafx.javadoc=true
                     </additionalJOption>

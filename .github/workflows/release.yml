@@ -7,6 +7,10 @@ on:
         description: "Release version"
         required: true
 
+permissions:
+  contents: write
+  actions: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -16,10 +20,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 'Set up Java 25'
+      - name: 'Set up Java 27'
         uses: actions/setup-java@v5
         with:
-          java-version: 25
+          java-version: 27
           distribution: 'zulu'
           server-id: central
           server-username: MAVEN_USERNAME
@@ -43,6 +47,15 @@ jobs:
           echo "Updating README.md to version $VERSION"
           sed -i "s|<version>[^<]*</version>|<version>$VERSION</version>|" README.md
           sed -i "s|com.dlsc.gemsfx:gemsfx:[^']*|com.dlsc.gemsfx:gemsfx:$VERSION|" README.md
+          echo "Updating showcase package.json to version $VERSION"
+          VERSION="$VERSION" node <<'NODE'
+          const fs = require('fs');
+          const file = 'gemsfx-showcase/package.json';
+          const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+          pkg.version = process.env.VERSION;
+          pkg.jdeploy.jar = `target/gemsfx-showcase-${process.env.VERSION}.jar`;
+          fs.writeFileSync(file, JSON.stringify(pkg, null, 4) + '\n');
+          NODE
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "GitHub Action"
           git commit -a -m "🏁 Releasing version $VERSION"
@@ -63,6 +76,12 @@ jobs:
         env:
           JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./mvnw -B --file pom.xml -Prelease -pl :parent jreleaser:full-release
+
+      - name: 'Publish showcase installers for the release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ github.event.inputs.version }}
+        run: gh workflow run demo.yml --repo "$GITHUB_REPOSITORY" --ref "v$RELEASE_VERSION"
 
       - name: 'JReleaser output'
         if: always()
