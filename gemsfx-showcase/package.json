@@ -3,12 +3,16 @@
     "author": "Dirk Lemmermann",
     "name": "gemsfxdemo",
     "description": "Application for GemsFX showcasing various features and capabilities.",
-    "files": ["jdeploy-bundle"],
+    "files": [
+        "jdeploy-bundle"
+    ],
     "main": "index.js",
     "preferGlobal": true,
     "title": "GemsFX Showcase",
-    "scripts": {"test": "echo \"Error: no test specified\" && exit 1"},
-    "version": "4.18.0",
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1"
+    },
+    "version": "4.18.1",
     "jdeploy": {
         "args": [
             "-Djavafx.enablePreview=true",
@@ -18,17 +22,23 @@
         "fallbackToUniversal": false,
         "githubRepository": "https://github.com/dlsc-software-consulting-gmbh/GemsFX",
         "mainClass": "com.dlsc.gemsfx.showcase.ShowcaseApp",
-        "publishTargets": [{
-            "name": "GitHub Releases",
-            "type": "GITHUB",
-            "url": "https://github.com/dlsc-software-consulting-gmbh/GemsFX"
-        }],
+        "publishTargets": [
+            {
+                "name": "GitHub Releases",
+                "type": "GITHUB",
+                "url": "https://github.com/dlsc-software-consulting-gmbh/GemsFX"
+            }
+        ],
         "javaVersion": "27",
-        "jar": "target/gemsfx-showcase-4.18.0.jar",
+        "jar": "target/gemsfx-showcase-4.18.1.jar",
         "javafx": true,
         "title": "GemsFX Showcase Application",
         "platformBundlesEnabled": false,
-        "downloadPage": {"platforms": ["default"]}
+        "downloadPage": {
+            "platforms": [
+                "default"
+            ]
+        }
     },
     "dependencies": {
         "njre": "^0.2.0",
