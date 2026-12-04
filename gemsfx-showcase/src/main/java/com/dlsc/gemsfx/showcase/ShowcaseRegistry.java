@@ -26,6 +26,7 @@ import com.dlsc.gemsfx.demo.GridTableViewApp;
 import com.dlsc.gemsfx.demo.HiddenSidesPaneApp;
 import com.dlsc.gemsfx.demo.HistoryManagerApp;
 import com.dlsc.gemsfx.demo.InfoCenterApp;
+import com.dlsc.gemsfx.demo.IntroductionOverlayApp;
 import com.dlsc.gemsfx.demo.LimitedTextAreaApp;
 import com.dlsc.gemsfx.demo.LoadingPaneApp;
 import com.dlsc.gemsfx.demo.MaskedViewApp;
@@ -161,6 +162,7 @@ public final class ShowcaseRegistry {
             entry(OVERLAYS_AND_DIALOGS, "Dialog Pane", "dialog-pane", DialogPaneApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Glass Pane", "glass-pane", GlassPaneApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Info Center Pane", "info-center-pane", InfoCenterApp.class),
+            entry(OVERLAYS_AND_DIALOGS, "Introduction Overlay", "introduction-overlay", IntroductionOverlayApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Pop Over", "pop-over", PopOverApp.class),
 
             // --- Utilities ------------------------------------------------------
