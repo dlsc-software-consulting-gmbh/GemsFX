@@ -31,9 +31,9 @@ import java.util.Objects;
  * property maps of the target and its descendants.
  *
  * <pre>{@code
- * field.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+ * HelpMarker.create(field)
  *         .setTitle("Name")
- *         .setDescription("Enter your name."));
+ *         .setDescription("Enter your name.");
  * helpPane.showHelp(form);
  * }</pre>
  */
@@ -220,12 +220,17 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Creates a marker for fluent configuration.
+         * Creates a marker and associates it with the target node. An existing
+         * value under {@link HelpPane#HELP_CONTEXT_KEY} is replaced.
          *
+         * @param targetNode the node to annotate
          * @return a new marker
+         * @throws NullPointerException if {@code targetNode} is null
          */
-        public static HelpMarker create() {
-            return new HelpMarker();
+        public static HelpMarker create(Node targetNode) {
+            HelpMarker marker = new HelpMarker();
+            Objects.requireNonNull(targetNode, "targetNode").getProperties().put(HELP_CONTEXT_KEY, marker);
+            return marker;
         }
 
         /**

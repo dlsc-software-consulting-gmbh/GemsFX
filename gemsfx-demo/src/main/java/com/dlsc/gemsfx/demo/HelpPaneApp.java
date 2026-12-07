@@ -33,10 +33,10 @@ public class HelpPaneApp extends GemApplication {
         TextField projectName = new TextField("Website redesign");
         projectName.setId("project-name");
         projectName.setPromptText("Project name");
-        projectName.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+        HelpMarker.create(projectName)
                 .setTitle("Project name")
                 .setDescription("Use a name that makes this project easy to find.")
-                .setTextLocation(Side.RIGHT));
+                .setTextLocation(Side.RIGHT);
 
         TextField owner = new TextField("Alex Morgan");
         owner.setId("project-owner");
@@ -45,11 +45,11 @@ public class HelpPaneApp extends GemApplication {
         Button save = new Button("Save changes");
         save.setId("save-changes");
         save.setDefaultButton(true);
-        save.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+        HelpMarker.create(save)
                 .setTitle("Save your changes")
                 .setDescription("Save when you are finished editing the project details.")
                 .setLineDirection(Direction.DOWN)
-                .setTextLocation(Side.LEFT));
+                .setTextLocation(Side.LEFT);
 
         VBox settings = new VBox(12,
                 heading,

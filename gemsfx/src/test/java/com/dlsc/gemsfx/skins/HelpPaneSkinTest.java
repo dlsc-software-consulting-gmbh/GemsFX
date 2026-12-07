@@ -29,7 +29,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
     @Test
     public void wrappedSnapshotPaddingIsIncludedInMarkerLocation() {
-        HelpMarker marker = HelpMarker.create().setHandleLocation(Pos.TOP_LEFT);
+        HelpMarker marker = new HelpMarker().setHandleLocation(Pos.TOP_LEFT);
         HelpPaneSkin.MarkerView markerView = new HelpPaneSkin.MarkerView(
                 marker, new BoundingBox(10, 20, 100, 100), new BoundingBox(15, 27, 10, 10), true);
 
@@ -51,7 +51,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
         HelpPane control = invoke(HelpPane::new);
         TestableSkin skin = invoke(() -> new TestableSkin(control));
-        HelpMarker marker = HelpMarker.create();
+        HelpMarker marker = new HelpMarker();
         Timeline firstAnimation = (Timeline) invoke(() -> skin.createMarker(target, first, marker, false));
         Timeline secondAnimation = (Timeline) invoke(() -> skin.createMarker(target, second, marker, false));
 
@@ -97,7 +97,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         runFx(() -> {
             pane.setVisible(true);
             pane.showHelp(target);
-            skin.createMarker(target, item, HelpMarker.create(), false);
+            skin.createMarker(target, item, new HelpMarker(), false);
             assertEquals(1, skin.markerViewCount());
             pane.hideHelp();
             pane.requestLayout();
@@ -118,8 +118,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         nested.getChildren().addAll(first, second);
         StackPane.setAlignment(first, Pos.TOP_LEFT);
         target.getChildren().add(nested);
-        HelpMarker marker = HelpMarker.create().setTitle("Shared information");
-        target.getProperties().put("help.context", marker);
+        HelpMarker marker = HelpMarker.create(target).setTitle("Shared information");
         first.getProperties().put("help.context", marker);
         second.getProperties().put("help.context", "not a marker");
 
@@ -141,7 +140,7 @@ public class HelpPaneSkinTest extends FxTestBase {
                             firstBounds.getMinY() - targetBounds.getMinY() + firstBounds.getHeight() / 2));
 
             first.getProperties().remove("help.context");
-            second.getProperties().put("help.context", HelpMarker.create());
+            HelpMarker.create(second);
             pane.showHelp(target);
             Timeline secondShow = (Timeline) skin.activeAnimation();
             secondShow.stop();
@@ -156,7 +155,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     public void markersAppearAfterSnapshotAnimation() throws InterruptedException {
         StackPane target = new StackPane();
         Region item = new Region();
-        item.getProperties().put("help.context", HelpMarker.create().setTitle("Item"));
+        HelpMarker.create(item).setTitle("Item");
         target.getChildren().add(item);
         HelpPane pane = invoke(HelpPane::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
@@ -201,8 +200,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     @Test
     public void markerPaddingMatchesSnapshotWhenWrappingChangesDuringAnimation() {
         StackPane target = new StackPane();
-        HelpMarker marker = HelpMarker.create().setHandleLocation(Pos.TOP_LEFT);
-        target.getProperties().put(HelpPane.HELP_CONTEXT_KEY, marker);
+        HelpMarker marker = HelpMarker.create(target).setHandleLocation(Pos.TOP_LEFT);
         HelpPane pane = invoke(HelpPane::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -237,7 +235,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
         runFx(() -> {
             pane.showHelp(target);
-            HelpMarker marker = HelpMarker.create()
+            HelpMarker marker = new HelpMarker()
                     .setTextLocation(Side.LEFT)
                     .setDescription("This is a longer description that wraps over several lines. "
                             + "Every line must remain visible, even when the description is quite long.");
@@ -268,7 +266,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
         runFx(() -> {
             pane.showHelp(target);
-            skin.createMarker(target, item, HelpMarker.create()
+            skin.createMarker(target, item, new HelpMarker()
                     .setLineDirection(Direction.RIGHT)
                     .setDescription("A description that should stay visible near the lower right edge."), false);
             skin.layoutMarkerViews();
@@ -295,7 +293,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
         runFx(() -> {
             pane.showHelp(target);
-            skin.createMarker(target, item, HelpMarker.create()
+            skin.createMarker(target, item, new HelpMarker()
                     .setDescription("A long description wraps across multiple lines. ".repeat(100)), false);
             skin.layoutMarkerViews();
             ScrollPane textPane = skin.textPane();

@@ -30,7 +30,7 @@ public class HelpPaneTest extends FxTestBase {
 
     @Test
     public void markerFluentSetters() {
-        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create();
+        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(new StackPane());
 
         assertSame(marker, marker.setLineDirection(HelpPane.HelpMarker.Direction.DOWN));
         assertSame(marker, marker.setTextLocation(Side.LEFT));
@@ -47,6 +47,19 @@ public class HelpPaneTest extends FxTestBase {
         assertEquals("Enter a name", marker.getDescription());
         assertEquals(2, marker.getOffset(), 0);
         assertEquals("https://example.com", marker.getUrl());
+    }
+
+    @Test
+    public void createAttachesMarkerToNodeAndReplacesExistingMarker() {
+        StackPane target = new StackPane();
+        HelpPane.HelpMarker previous = new HelpPane.HelpMarker();
+        target.getProperties().put(HelpPane.HELP_CONTEXT_KEY, previous);
+
+        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(target).setTitle("Name");
+
+        assertNotSame(previous, marker);
+        assertSame(marker, target.getProperties().get("help.context"));
+        assertEquals("Name", ((HelpPane.HelpMarker) target.getProperties().get("help.context")).getTitle());
     }
 
     @Test
