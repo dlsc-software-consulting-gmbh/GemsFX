@@ -4,28 +4,48 @@ import com.dlsc.gemsfx.FxTestBase;
 import com.dlsc.gemsfx.help.HelpPane;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker.Direction;
+import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
+import javafx.animation.ParallelTransition;
 import javafx.animation.Timeline;
+import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Line;
+import javafx.scene.shape.LineTo;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.util.Duration;
 import org.junit.Test;
 
+import java.awt.geom.Rectangle2D;
+import java.text.MessageFormat;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class HelpPaneSkinTest extends FxTestBase {
@@ -53,6 +73,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         layout(target);
 
         HelpPane control = invoke(HelpPane::new);
+        runFx(() -> control.setAutomaticLayout(false));
         TestableSkin skin = invoke(() -> new TestableSkin(control));
         HelpMarker marker = new HelpMarker();
         Timeline firstAnimation = (Timeline) invoke(() -> skin.createMarker(target, first, marker, false));
@@ -204,7 +225,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             assertEquals("Changed description", label(textBox, "description").getText());
             assertTrue(hasVisibleLink(textBox));
 
-            skin.layoutMarkerViews();
+            pane.layout();
             double initialHeight = skin.textPane().getHeight();
             marker.withDescription("A longer description that needs more space. ".repeat(20));
             pane.layout();
@@ -283,7 +304,10 @@ public class HelpPaneSkinTest extends FxTestBase {
         HelpPane pane = invoke(HelpPane::new);
         StackPane root = new StackPane(target, pane);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
-        runFx(() -> pane.setSkin(skin));
+        runFx(() -> {
+            pane.setAutomaticLayout(false);
+            pane.setSkin(skin);
+        });
         layout(root);
 
         runFx(() -> {
@@ -314,7 +338,10 @@ public class HelpPaneSkinTest extends FxTestBase {
         StackPane.setAlignment(item, Pos.BOTTOM_RIGHT);
         HelpPane pane = invoke(HelpPane::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
-        runFx(() -> pane.setSkin(skin));
+        runFx(() -> {
+            pane.setAutomaticLayout(false);
+            pane.setSkin(skin);
+        });
         layout(new StackPane(target, pane));
 
         runFx(() -> {
@@ -341,7 +368,10 @@ public class HelpPaneSkinTest extends FxTestBase {
         HelpPane pane = invoke(HelpPane::new);
         StackPane root = new StackPane(target, pane);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
-        runFx(() -> pane.setSkin(skin));
+        runFx(() -> {
+            pane.setAutomaticLayout(false);
+            pane.setSkin(skin);
+        });
         layout(root);
 
         runFx(() -> {
@@ -362,6 +392,599 @@ public class HelpPaneSkinTest extends FxTestBase {
             assertTrue("The end of the description must be reachable",
                     textPane.getContent().localToScene(textPane.getContent().getBoundsInLocal()).getMaxY()
                             <= viewport.localToScene(viewport.getBoundsInLocal()).getMaxY() + 1);
+        });
+    }
+
+    @Test
+    public void automaticLayoutSeparatesOverlappingAnnotations() {
+        VBox target = new VBox(20);
+        for (int i = 0; i < 3; i++) {
+            Region item = new Region();
+            item.setPrefSize(30, 30);
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i)
+                    .withDescription("Description for this marker.");
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            List<ScrollPane> textPanes = skin.visibleTextPanes();
+            assertEquals(3, textPanes.size());
+            for (int i = 0; i < textPanes.size(); i++) {
+                for (int j = i + 1; j < textPanes.size(); j++) {
+                    assertFalse("Automatic annotations must not overlap",
+                            textPanes.get(i).getBoundsInParent().intersects(textPanes.get(j).getBoundsInParent()));
+                }
+            }
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void automaticMarkerUsesAVisibleStraightOrthogonalPath() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(30, 30);
+        HelpMarker.create(item).withTitle("Help");
+        target.getChildren().add(item);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            Path path = skin.markerPath();
+            assertNotNull("Automatic routing must render a path", path);
+            assertTrue(path.isVisible());
+            assertEquals(2, path.getElements().size());
+            MoveTo start = (MoveTo) path.getElements().get(0);
+            LineTo end = (LineTo) path.getElements().get(1);
+            assertTrue("The line must be horizontal or vertical",
+                    start.getX() == end.getX() || start.getY() == end.getY());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void automaticAnnotationForTopTargetUsesTopLane() {
+        Pane target = new Pane();
+        Region item = new Region();
+        item.resizeRelocate(300, 10, 30, 30);
+        HelpMarker.create(item).withTitle("Top control")
+                .withDescription("Information about this control.");
+        target.getChildren().add(item);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertTrue("The annotation should appear above the snapshot",
+                    skin.textPane().getBoundsInParent().getMaxY() <= skin.imageView().getLayoutY());
+            assertLineTouchesTitle(skin);
+            assertCornerStrokeAligned(skin);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void automaticCornerStrokesAlignOnSideAndBottomLanes() {
+        for (double[] position : new double[][]{{10, 300}, {760, 300}, {400, 565}}) {
+            Pane target = new Pane();
+            Region item = new Region();
+            item.resizeRelocate(position[0], position[1], 30, 30);
+            HelpMarker.create(item).withTitle("Control").withDescription("Short description.");
+            target.getChildren().add(item);
+            HelpPane pane = invoke(HelpPane::new);
+            TestableSkin skin = invoke(() -> new TestableSkin(pane));
+            runFx(() -> pane.setSkin(skin));
+            layout(new StackPane(target, pane));
+
+            runFx(() -> {
+                pane.showHelp(target);
+                Timeline animation = (Timeline) skin.activeAnimation();
+                animation.stop();
+                animation.getOnFinished().handle(new ActionEvent());
+                pane.layout();
+                skin.markerPath().setStrokeWidth(5);
+                pane.requestLayout();
+                pane.layout();
+                assertLineTouchesTitle(skin);
+                assertCornerStrokeAligned(skin);
+                pane.hideHelp();
+            });
+        }
+    }
+
+    private static void assertCornerStrokeAligned(TestableSkin skin) {
+        VBox textBox = (VBox) skin.textPane().getContent();
+        Label title = label(textBox, "title");
+        Bounds bounds = title.localToScene(title.getLayoutBounds());
+        Path path = skin.markerPath();
+        int last = path.getElements().size() - 1;
+        LineTo end = (LineTo) path.getElements().get(last);
+        Point2D point = path.localToScene(end.getX(), end.getY());
+        Point2D previous;
+        if (last == 1) {
+            MoveTo start = (MoveTo) path.getElements().get(0);
+            previous = path.localToScene(start.getX(), start.getY());
+        } else {
+            LineTo prior = (LineTo) path.getElements().get(last - 1);
+            previous = path.localToScene(prior.getX(), prior.getY());
+        }
+        double halfStroke = path.getStrokeWidth() / 2;
+        if (Math.abs(point.getX() - previous.getX()) < .01) {
+            boolean left = Math.abs(point.getX() - bounds.getMinX()) < Math.abs(point.getX() - bounds.getMaxX());
+            assertEquals("The line's outer edge must align with the title",
+                    left ? bounds.getMinX() : bounds.getMaxX(),
+                    point.getX() + (left ? -halfStroke : halfStroke), .1);
+        } else {
+            boolean top = Math.abs(point.getY() - bounds.getMinY()) < Math.abs(point.getY() - bounds.getMaxY());
+            assertEquals("The line's outer edge must align with the title",
+                    top ? bounds.getMinY() : bounds.getMaxY(),
+                    point.getY() + (top ? -halfStroke : halfStroke), .1);
+        }
+    }
+
+    @Test
+    public void automaticLineConnectsToColoredTitleAfterTextChanges() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(30, 30);
+        HelpMarker marker = HelpMarker.create(item).withTitle("Name")
+                .withDescription("A longer description that wraps onto several lines.");
+        target.getChildren().add(item);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertLineTouchesTitle(skin);
+
+            marker.withTitle("A different title").withDescription("A different, longer description. ".repeat(5));
+            pane.layout();
+            assertLineTouchesTitle(skin);
+
+            marker.withTitle("A very long title that wraps. ".repeat(8))
+                    .withDescription("Long help text. ".repeat(100));
+            pane.layout();
+            assertLineTouchesTitle(skin);
+            pane.hideHelp();
+        });
+    }
+
+    private static void assertLineTouchesTitle(TestableSkin skin) {
+        ScrollPane textPane = skin.textPane();
+        textPane.applyCss();
+        textPane.layout();
+        VBox textBox = (VBox) textPane.getContent();
+        textBox.layout();
+        Label title = label(textBox, "title");
+        Bounds bounds = title.localToScene(title.getLayoutBounds());
+        Path path = skin.markerPath();
+        LineTo end = (LineTo) path.getElements().get(path.getElements().size() - 1);
+        Point2D point = path.localToScene(end.getX(), end.getY());
+        double epsilon = path.getStrokeWidth() / 2 + .5;
+        boolean withinX = point.getX() >= bounds.getMinX() - epsilon && point.getX() <= bounds.getMaxX() + epsilon;
+        boolean withinY = point.getY() >= bounds.getMinY() - epsilon && point.getY() <= bounds.getMaxY() + epsilon;
+        boolean onVerticalEdge = withinY && (Math.abs(point.getX() - bounds.getMinX()) <= epsilon
+                || Math.abs(point.getX() - bounds.getMaxX()) <= epsilon);
+        boolean onHorizontalEdge = withinX && (Math.abs(point.getY() - bounds.getMinY()) <= epsilon
+                || Math.abs(point.getY() - bounds.getMaxY()) <= epsilon);
+        assertTrue("Line endpoint " + point + " must touch title bounds " + bounds,
+                onVerticalEdge || onHorizontalEdge);
+        Label description = label(textBox, "description");
+        Bounds descriptionBounds = description.localToScene(description.getLayoutBounds());
+        double left = description.getInsets().getLeft();
+        double right = description.getInsets().getRight();
+        double top = description.getInsets().getTop();
+        double bottom = description.getInsets().getBottom();
+        Rectangle2D interior = new Rectangle2D.Double(descriptionBounds.getMinX() + left,
+                descriptionBounds.getMinY() + top, Math.max(0, descriptionBounds.getWidth() - left - right),
+                Math.max(0, descriptionBounds.getHeight() - top - bottom));
+        MoveTo start = (MoveTo) path.getElements().get(0);
+        Point2D previous = path.localToScene(start.getX(), start.getY());
+        for (int i = 1; i < path.getElements().size(); i++) {
+            LineTo segment = (LineTo) path.getElements().get(i);
+            Point2D next = path.localToScene(segment.getX(), segment.getY());
+            assertFalse("The marker line must not cross its description",
+                    interior.intersectsLine(previous.getX(), previous.getY(), next.getX(), next.getY()));
+            previous = next;
+        }
+    }
+
+    @Test
+    public void relayoutDoesNotRestartAutomaticLineAnimation() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(30, 30);
+        HelpMarker.create(item).withTitle("Help");
+        target.getChildren().add(item);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline snapshot = (Timeline) skin.activeAnimation();
+            snapshot.stop();
+            snapshot.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            ParallelTransition markers = (ParallelTransition) skin.activeAnimation();
+            markers.stop();
+            markers.getOnFinished().handle(new ActionEvent());
+            Animation lines = skin.activeAnimation();
+            lines.pause();
+            lines.jumpTo(Duration.millis(75));
+            Path path = skin.markerPath();
+            double offset = path.getStrokeDashOffset();
+            assertTrue("The line should be partly drawn", offset > 0 && offset < path.getStrokeDashArray().get(0));
+            pane.requestLayout();
+            pane.layout();
+            assertEquals("Relayout must preserve animation progress", offset, path.getStrokeDashOffset(), .001);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void automaticLayoutSeparatesMarkersOnTheSameTargetLocation() {
+        StackPane target = new StackPane();
+        for (int i = 0; i < 2; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i);
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertEquals("Markers with identical positions must be separated into pages",
+                    1, skin.visibleTextPanes().size());
+            assertTrue(skin.pageButton("help-next-page").getParent().isVisible());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void automaticLayoutPaginatesCrowdedAnnotations() {
+        StackPane target = new StackPane();
+        for (int i = 0; i < 12; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i)
+                    .withDescription("Long help text. ".repeat(100));
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            Button next = skin.pageButton("help-next-page");
+            assertTrue("Crowded help must offer additional pages", next.getParent().isVisible());
+            Set<String> titles = new HashSet<>();
+            int pageCount = 0;
+            do {
+                List<ScrollPane> visible = skin.visibleTextPanes();
+                assertFalse(visible.isEmpty());
+                for (int i = 0; i < visible.size(); i++) {
+                    titles.add(label((VBox) visible.get(i).getContent(), "title").getText());
+                    for (int j = i + 1; j < visible.size(); j++) {
+                        assertFalse(visible.get(i).getBoundsInParent().intersects(visible.get(j).getBoundsInParent()));
+                    }
+                }
+                pageCount++;
+                if (next.isDisabled()) {
+                    break;
+                }
+                next.fire();
+                pane.layout();
+            } while (pageCount <= 12);
+            assertTrue(pageCount > 1);
+            assertEquals("Every marker must be reachable", 12, titles.size());
+            Button previous = skin.pageButton("help-previous-page");
+            assertFalse(previous.isDisabled());
+            previous.fire();
+            pane.layout();
+            assertFalse(next.isDisabled());
+
+            pane.resize(420, 360);
+            pane.requestLayout();
+            pane.layout();
+            while (!previous.isDisabled()) {
+                previous.fire();
+                pane.layout();
+            }
+            titles.clear();
+            do {
+                for (ScrollPane textPane : skin.visibleTextPanes()) {
+                    Bounds bounds = textPane.getBoundsInParent();
+                    assertTrue(bounds.getMinX() >= 0 && bounds.getMaxX() <= pane.getWidth());
+                    assertTrue(bounds.getMinY() >= 0 && bounds.getMaxY() <= pane.getHeight());
+                    titles.add(label((VBox) textPane.getContent(), "title").getText());
+                }
+                if (next.isDisabled()) {
+                    break;
+                }
+                next.fire();
+                pane.layout();
+            } while (titles.size() < 12);
+            assertEquals("All markers must remain reachable after resizing", 12, titles.size());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void pageControlsUseNavigableDotsAndArrowButtons() {
+        StackPane target = new StackPane();
+        for (int i = 0; i < 12; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i);
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            Button previous = skin.pageButton("help-previous-page");
+            Button next = skin.pageButton("help-next-page");
+            assertEquals("Pagination controls need space below them", 10,
+                    pane.getHeight() - previous.getParent().getBoundsInParent().getMaxY(), .01);
+            assertNotNull("Previous page should use an arrow icon", previous.getGraphic());
+            assertNotNull("Next page should use an arrow icon", next.getGraphic());
+            assertTrue(previous.getText() == null || previous.getText().isEmpty());
+            assertTrue(next.getText() == null || next.getText().isEmpty());
+            assertEquals(BundleType.HELP_PANE.getString("accessible.text.previous-page"), previous.getAccessibleText());
+            assertEquals(BundleType.HELP_PANE.getString("accessible.text.next-page"), next.getAccessibleText());
+            assertNotNull(previous.getTooltip());
+            assertNotNull(next.getTooltip());
+            assertTrue(previous.isDisabled());
+            assertFalse(next.isDisabled());
+            List<Button> dots = skin.pageDots();
+            assertEquals("Many pages should use a bounded dot window", 7, dots.size());
+            assertTrue(dots.get(0).getPseudoClassStates().contains(PseudoClass.getPseudoClass("selected")));
+            assertEquals(MessageFormat.format(BundleType.HELP_PANE.getString("accessible.text.page"), 6, 12),
+                    dots.get(5).getAccessibleText());
+            dots.get(5).fire();
+            pane.layout();
+            assertEquals("Marker 5", label((VBox) skin.visibleTextPanes().get(0).getContent(), "title").getText());
+            dots = skin.pageDots();
+            assertEquals(7, dots.size());
+            assertEquals(1, dots.stream().filter(dot -> dot.getPseudoClassStates()
+                    .contains(PseudoClass.getPseudoClass("selected"))).count());
+            assertEquals(MessageFormat.format(BundleType.HELP_PANE.getString("accessible.text.current-page"), 6, 12),
+                    dots.get(3).getAccessibleText());
+            pane.requestLayout();
+            pane.layout();
+            assertSame("Unchanged dot windows should retain their buttons", dots.get(3), skin.pageDots().get(3));
+
+            pane.resize(140, 360);
+            pane.requestLayout();
+            pane.layout();
+            assertTrue("Dots must fit a narrow overlay", skin.pageDots().size() < 7);
+            Bounds controls = previous.getParent().getBoundsInParent();
+            assertTrue("Pagination controls must remain inside the overlay",
+                    controls.getMinX() >= 0 && controls.getMaxX() <= pane.getWidth());
+            next.fire();
+            pane.layout();
+            assertEquals("Marker 6", label((VBox) skin.visibleTextPanes().get(0).getContent(), "title").getText());
+            while (!next.isDisabled()) {
+                next.fire();
+                pane.layout();
+            }
+            assertEquals("Marker 11", label((VBox) skin.visibleTextPanes().get(0).getContent(), "title").getText());
+            assertFalse(previous.isDisabled());
+            previous.fire();
+            pane.layout();
+            assertFalse(next.isDisabled());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void pageControlsAreHiddenForOnePage() {
+        StackPane target = new StackPane();
+        HelpMarker.create(target).withTitle("Only marker");
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            pane.layout();
+            assertFalse(skin.pageButton("help-next-page").getParent().isVisible());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void animatedAutomaticMarkersRemainVisibleWhenChangingPages() throws InterruptedException {
+        StackPane target = new StackPane();
+        for (int i = 0; i < 2; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i);
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        CountDownLatch displayed = new CountDownLatch(1);
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            javafx.event.EventHandler<ActionEvent> handler = animation.getOnFinished();
+            animation.setOnFinished(event -> {
+                handler.handle(event);
+                ScrollPane textPane = skin.textPane();
+                textPane.opacityProperty().addListener((observable, oldValue, newValue) -> {
+                    if (newValue.doubleValue() >= .99) {
+                        displayed.countDown();
+                    }
+                });
+            });
+        });
+
+        assertTrue("Automatic annotation animation did not finish", displayed.await(5, TimeUnit.SECONDS));
+        runFx(() -> {
+            assertEquals(1, skin.visibleTextPanes().size());
+            skin.pageButton("help-next-page").fire();
+            pane.layout();
+            assertEquals(1, skin.visibleTextPanes().size());
+            assertEquals(1, skin.visibleTextPanes().get(0).getOpacity(), 0);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void manualModeUsesMarkerPlacementSettings() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(40, 40);
+        target.getChildren().add(item);
+        HelpMarker marker = HelpMarker.create(item)
+                .withHandleLocation(Pos.TOP_LEFT).withLineDirection(Direction.DOWN);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> {
+            pane.setAutomaticLayout(false);
+            pane.setSkin(skin);
+        });
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            Bounds targetBounds = target.localToScene(target.getLayoutBounds());
+            Bounds itemBounds = item.localToScene(item.getLayoutBounds());
+            assertTrue(skin.hasMarkerAt(marker, itemBounds.getMinX() - targetBounds.getMinX(),
+                    itemBounds.getMinY() - targetBounds.getMinY()));
+            Line line = skin.markerLine();
+            assertEquals(line.getStartX(), line.getEndX(), .01);
+            assertTrue(line.getEndY() > line.getStartY());
+            assertFalse(skin.pageButton("help-next-page").getParent().isVisible());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void changingModeRefreshesMarkerPlacement() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(80, 80);
+        target.getChildren().add(item);
+        HelpMarker.create(item).withHandleLocation(Pos.TOP_LEFT).withLineDirection(Direction.DOWN);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            double automaticX = ((MoveTo) skin.markerPath().getElements().get(0)).getX();
+
+            pane.setAutomaticLayout(false);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertTrue("Automatic placement must use the node center, not the manual handle",
+                    automaticX > skin.markerLine().getStartX());
+            assertTrue(skin.markerLine().getEndY() > skin.markerLine().getStartY());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void repaginationMakesNewlyVisibleMarkersOpaque() {
+        Pane target = new Pane();
+        List<HelpMarker> markers = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            Region item = new Region();
+            item.resizeRelocate(40 + (i % 5) * 130, 40 + (i / 5) * 200, 30, 30);
+            markers.add(HelpMarker.create(item).withTitle("Marker " + i)
+                    .withDescription("Long help text. ".repeat(100)));
+            target.getChildren().add(item);
+        }
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            int originallyVisible = skin.visibleTextPanes().size();
+            markers.forEach(marker -> marker.withDescription("Short"));
+            pane.layout();
+            List<ScrollPane> visible = skin.visibleTextPanes();
+            assertTrue("Shorter descriptions should allow more markers on the page",
+                    visible.size() > originallyVisible);
+            for (ScrollPane textPane : visible) {
+                assertEquals("Visible text must not remain transparent after repagination",
+                        1, textPane.getOpacity(), 0);
+            }
+            pane.hideHelp();
         });
     }
 
@@ -400,10 +1023,45 @@ public class HelpPaneSkinTest extends FxTestBase {
                     .findFirst().get();
         }
 
+        Line markerLine() {
+            return (Line) getChildren().stream().filter(node -> node instanceof Line).findFirst().get();
+        }
+
+        Path markerPath() {
+            return (Path) getChildren().stream().filter(node -> node instanceof Path)
+                    .findFirst().orElse(null);
+        }
+
         ScrollPane textPane() {
             return (ScrollPane) getChildren().stream()
                     .filter(node -> node.getStyleClass().contains("text-scroll-pane"))
                     .findFirst().get();
+        }
+
+        List<ScrollPane> visibleTextPanes() {
+            return getChildren().stream()
+                    .filter(node -> node.getStyleClass().contains("text-scroll-pane") && node.isVisible())
+                    .map(node -> (ScrollPane) node).collect(Collectors.toList());
+        }
+
+        Button pageButton(String styleClass) {
+            return getChildren().stream()
+                    .filter(node -> node.getStyleClass().contains("help-page-controls"))
+                    .map(node -> (javafx.scene.layout.HBox) node)
+                    .flatMap(box -> box.getChildren().stream())
+                    .filter(node -> node.getStyleClass().contains(styleClass))
+                    .map(node -> (Button) node).findFirst().get();
+        }
+
+        List<Button> pageDots() {
+            return getChildren().stream()
+                    .filter(node -> node.getStyleClass().contains("help-page-controls"))
+                    .map(node -> (HBox) node)
+                    .flatMap(box -> box.getChildren().stream())
+                    .filter(node -> node.getStyleClass().contains("help-page-dots"))
+                    .map(node -> (HBox) node)
+                    .flatMap(box -> box.getChildren().stream())
+                    .map(node -> (Button) node).collect(Collectors.toList());
         }
 
         void layoutMarkerViews() {

@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
@@ -57,6 +58,7 @@ public class HelpPaneApp extends GemApplication {
             HelpMarker.create(projectName)
                     .withTitle("Project name")
                     .withDescription("Use a name that makes this project easy to find.")
+                    .withURL("https://example.com/help/project-name")
                     .withTextLocation(Side.RIGHT);
             HelpMarker.create(save)
                     .withTitle("Save your changes")
@@ -75,7 +77,9 @@ public class HelpPaneApp extends GemApplication {
         showHelp.disableProperty().bind(HelpAvailable.helpAvailable(settings).not());
         showHelp.setOnAction(evt -> helpPane.showHelp(settings));
 
-        HBox toolbar = new HBox(10, addMarkers, clearMarkers, showHelp);
+        CheckBox automaticLayout = new CheckBox("Automatic layout");
+        automaticLayout.selectedProperty().bindBidirectional(helpPane.automaticLayoutProperty());
+        HBox toolbar = new HBox(10, automaticLayout, addMarkers, clearMarkers, showHelp);
         toolbar.setAlignment(Pos.TOP_RIGHT);
         toolbar.setPadding(new Insets(16));
 

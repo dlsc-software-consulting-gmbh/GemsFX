@@ -50,6 +50,7 @@ public class HelpPane extends Control {
     private final BooleanProperty wrapped = new SimpleBooleanProperty(this, "wrapped");
     private final ObjectProperty<Paint> wrapPaint = new SimpleObjectProperty<>(this, "wrapPaint", Color.WHITE);
     private final DoubleProperty offsetInPixels = new SimpleDoubleProperty(this, "offsetInPixels", 60);
+    private final BooleanProperty automaticLayout = new SimpleBooleanProperty(this, "automaticLayout", true);
     private FadeTransition fadeTransition;
 
     /**
@@ -127,6 +128,26 @@ public class HelpPane extends Control {
     }
 
     /**
+     * Whether marker annotations are placed automatically. Automatic layout
+     * groups annotations into lanes around the snapshot and splits crowded
+     * views into pages. It ignores individual marker placement settings.
+     * When disabled, all markers use their manual settings.
+     *
+     * @return the automatic layout property
+     */
+    public final BooleanProperty automaticLayoutProperty() {
+        return automaticLayout;
+    }
+
+    public final boolean isAutomaticLayout() {
+        return automaticLayout.get();
+    }
+
+    public final void setAutomaticLayout(boolean automaticLayout) {
+        this.automaticLayout.set(automaticLayout);
+    }
+
+    /**
      * Whether the snapshot is surrounded by a colored border. This setting is
      * applied when {@link #showHelp(Node)} is called.
      *
@@ -164,7 +185,7 @@ public class HelpPane extends Control {
 
     /**
      * The pixel offset applied to the lines that point from markers to the
-     * edge of the target-node snapshot.
+     * edge of the target-node snapshot in manual layout mode.
      *
      * @return the line offset property
      */
@@ -186,7 +207,8 @@ public class HelpPane extends Control {
     public static class HelpMarker {
 
         /**
-         * The direction in which a marker line extends from the target snapshot.
+         * The direction in which a marker line extends from the target snapshot
+         * in manual layout mode.
          */
         public enum Direction {
             /**
@@ -269,7 +291,7 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Sets the direction in which the marker line extends.
+         * Sets the direction in which the marker line extends in manual layout mode.
          *
          * @param lineDirection the line direction
          * @return this marker
@@ -289,7 +311,7 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Sets the location of the text relative to the marker line.
+         * Sets the location of the text relative to the marker line in manual layout mode.
          *
          * @param textLocation the text location
          * @return this marker
@@ -309,7 +331,7 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Sets the position of the circular handle on the annotated node.
+         * Sets the position of the circular handle on the annotated node in manual layout mode.
          *
          * @param handleLocation the handle position
          * @return this marker
@@ -377,7 +399,7 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Sets the marker's line offset multiplier.
+         * Sets the marker's line offset multiplier in manual layout mode.
          *
          * @param offset the offset multiplier
          * @return this marker

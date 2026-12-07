@@ -10,12 +10,25 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Set;
+
 import static org.junit.Assert.*;
 
 /**
  * Unit tests for {@link HelpPane}.
  */
 public class HelpPaneTest extends FxTestBase {
+
+    @Test
+    public void manualLayoutSettingsAreNotExposed() {
+        Set<String> paneMethods = Set.of("automaticLayoutProperty", "isAutomaticLayout", "setAutomaticLayout",
+                "offsetInPixelsProperty", "getOffsetInPixels", "setOffsetInPixels");
+        Set<String> markerMethods = Set.of("getLineDirection", "withLineDirection", "getTextLocation",
+                "withTextLocation", "getHandleLocation", "withHandleLocation", "getOffset", "withOffset");
+        assertTrue(Arrays.stream(HelpPane.class.getDeclaredMethods()).noneMatch(method -> paneMethods.contains(method.getName())));
+        assertTrue(Arrays.stream(HelpPane.HelpMarker.class.getDeclaredMethods()).noneMatch(method -> markerMethods.contains(method.getName())));
+    }
 
     @Test
     public void markerDefaults() {
@@ -92,6 +105,7 @@ public class HelpPaneTest extends FxTestBase {
         assertNotNull(pane.getSkin());
         assertNull(pane.getHelpTarget());
         assertFalse(pane.isWrapped());
+        assertTrue(pane.isAutomaticLayout());
         assertEquals(Color.WHITE, pane.getWrapPaint());
         assertEquals(AccessibleRole.PARENT, pane.getAccessibleRole());
     }
