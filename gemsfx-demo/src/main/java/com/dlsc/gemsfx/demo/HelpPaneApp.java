@@ -1,5 +1,6 @@
 package com.dlsc.gemsfx.demo;
 
+import com.dlsc.gemsfx.help.HelpAvailable;
 import com.dlsc.gemsfx.help.HelpPane;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker.Direction;
@@ -33,11 +34,6 @@ public class HelpPaneApp extends GemApplication {
         TextField projectName = new TextField("Website redesign");
         projectName.setId("project-name");
         projectName.setPromptText("Project name");
-        HelpMarker.create(projectName)
-                .withTitle("Project name")
-                .withDescription("Use a name that makes this project easy to find.")
-                .withTextLocation(Side.RIGHT);
-
         TextField owner = new TextField("Alex Morgan");
         owner.setId("project-owner");
         owner.setPromptText("Project owner");
@@ -45,12 +41,6 @@ public class HelpPaneApp extends GemApplication {
         Button save = new Button("Save changes");
         save.setId("save-changes");
         save.setDefaultButton(true);
-        HelpMarker.create(save)
-                .withTitle("Save your changes")
-                .withDescription("Save when you are finished editing the project details.")
-                .withLineDirection(Direction.DOWN)
-                .withTextLocation(Side.LEFT);
-
         VBox settings = new VBox(12,
                 heading,
                 new Label("Project name"), projectName,
@@ -62,11 +52,31 @@ public class HelpPaneApp extends GemApplication {
         settings.setMaxWidth(420);
         settings.setMaxHeight(Region.USE_PREF_SIZE);
 
+        Button addMarkers = new Button("Add help markers");
+        addMarkers.setOnAction(evt -> {
+            HelpMarker.create(projectName)
+                    .withTitle("Project name")
+                    .withDescription("Use a name that makes this project easy to find.")
+                    .withTextLocation(Side.RIGHT);
+            HelpMarker.create(save)
+                    .withTitle("Save your changes")
+                    .withDescription("Save when you are finished editing the project details.")
+                    .withLineDirection(Direction.DOWN)
+                    .withTextLocation(Side.LEFT);
+        });
+
+        Button clearMarkers = new Button("Clear help markers");
+        clearMarkers.setOnAction(evt -> {
+            projectName.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+            save.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+        });
+
         Button showHelp = new Button("Show help");
+        showHelp.disableProperty().bind(HelpAvailable.helpAvailable(settings).not());
         showHelp.setOnAction(evt -> helpPane.showHelp(settings));
 
-        HBox toolbar = new HBox(showHelp);
-        toolbar.setAlignment(Pos.CENTER_RIGHT);
+        HBox toolbar = new HBox(10, addMarkers, clearMarkers, showHelp);
+        toolbar.setAlignment(Pos.TOP_RIGHT);
         toolbar.setPadding(new Insets(16));
 
         StackPane content = new StackPane(settings, toolbar);

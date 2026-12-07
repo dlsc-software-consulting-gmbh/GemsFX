@@ -109,8 +109,12 @@ public class DockingPaneAppTest {
     @BeforeAll
     static void startToolkit() throws InterruptedException {
         CountDownLatch started = new CountDownLatch(1);
-        Platform.startup(started::countDown);
-        assertTrue(started.await(10, TimeUnit.SECONDS));
+        try {
+            Platform.startup(started::countDown);
+            assertTrue(started.await(10, TimeUnit.SECONDS));
+        } catch (IllegalStateException alreadyStarted) {
+            // Another demo test started the toolkit.
+        }
         Platform.setImplicitExit(false);
     }
 
