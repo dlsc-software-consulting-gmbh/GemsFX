@@ -23,6 +23,7 @@ import com.dlsc.gemsfx.demo.ExpandingTextAreaApp;
 import com.dlsc.gemsfx.demo.FilterViewApp;
 import com.dlsc.gemsfx.demo.GlassPaneApp;
 import com.dlsc.gemsfx.demo.GridTableViewApp;
+import com.dlsc.gemsfx.demo.HelpPaneApp;
 import com.dlsc.gemsfx.demo.HiddenSidesPaneApp;
 import com.dlsc.gemsfx.demo.HistoryManagerApp;
 import com.dlsc.gemsfx.demo.InfoCenterApp;
@@ -70,9 +71,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The registry of all controls presented by the showcase application. Every entry is backed by
- * one of the PDF manuals found in the "docs/manuals" folder of the project. Entries may or may
- * not have a demo application attached to them.
+ * The registry of all controls presented by the showcase application. Entries may refer to one
+ * of the PDF manuals found in the "docs/manuals" folder of the project, and may or may not have a
+ * demo application attached to them.
  */
 public final class ShowcaseRegistry {
 
@@ -161,6 +162,7 @@ public final class ShowcaseRegistry {
             // --- Overlays & Dialogs ---------------------------------------------
             entry(OVERLAYS_AND_DIALOGS, "Dialog Pane", "dialog-pane", DialogPaneApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Glass Pane", "glass-pane", GlassPaneApp.class),
+            demoEntry(OVERLAYS_AND_DIALOGS, "Help Pane", HelpPaneApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Info Center Pane", "info-center-pane", InfoCenterApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Introduction Overlay", "introduction-overlay", IntroductionOverlayApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Pop Over", "pop-over", PopOverApp.class),
@@ -175,6 +177,10 @@ public final class ShowcaseRegistry {
 
     private static ShowcaseEntry entry(String category, String name, String manual, Class<? extends Application> demoClass) {
         return new ShowcaseEntry(category, name, manual, demoClass);
+    }
+
+    private static ShowcaseEntry demoEntry(String category, String name, Class<? extends Application> demoClass) {
+        return new ShowcaseEntry(category, name, null, demoClass);
     }
 
     /**

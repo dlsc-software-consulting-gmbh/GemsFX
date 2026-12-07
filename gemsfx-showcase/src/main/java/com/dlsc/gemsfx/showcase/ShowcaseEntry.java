@@ -7,12 +7,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Describes a single control inside the showcase application. Every entry refers to a PDF
+ * Describes a single control inside the showcase application. An entry may refer to a PDF
  * manual and may optionally refer to a demo application that can be launched by the user.
  *
  * @param category   the semantic group the control belongs to, e.g. "Layout"
  * @param name       the display name of the control, e.g. "Calendar View"
- * @param manual     the file name of the manual (without extension), e.g. "calendar-view"
+ * @param manual     the file name of the manual (without extension), e.g. "calendar-view", or {@code null} if there is
+ *                   no manual
  * @param demoClass  the class of the demo application or {@code null} if no demo exists
  */
 public record ShowcaseEntry(String category, String name, String manual, Class<? extends Application> demoClass) {
@@ -66,9 +67,9 @@ public record ShowcaseEntry(String category, String name, String manual, Class<?
     /**
      * Opens a stream for the PDF manual of this control.
      *
-     * @return the stream or {@code null} if the manual can not be found on the classpath
+     * @return the stream or {@code null} if there is no manual or it can not be found on the classpath
      */
     public InputStream openManual() {
-        return ShowcaseEntry.class.getResourceAsStream(MANUALS_PATH + manual + ".pdf");
+        return manual == null ? null : ShowcaseEntry.class.getResourceAsStream(MANUALS_PATH + manual + ".pdf");
     }
 }
