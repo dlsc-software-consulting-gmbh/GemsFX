@@ -12,6 +12,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
@@ -32,8 +34,8 @@ import java.util.Objects;
  *
  * <pre>{@code
  * HelpMarker.create(field)
- *         .setTitle("Name")
- *         .setDescription("Enter your name.");
+ *         .withTitle("Name")
+ *         .withDescription("Enter your name.");
  * helpPane.showHelp(form);
  * }</pre>
  */
@@ -208,10 +210,10 @@ public class HelpPane extends Control {
         private Direction lineDirection = Direction.UP;
         private Side textLocation = Side.RIGHT;
         private Pos handleLocation = Pos.CENTER;
-        private String title = "Title";
-        private String description = "";
+        private final StringProperty title = new SimpleStringProperty(this, "title", "Title");
+        private final StringProperty description = new SimpleStringProperty(this, "description", "");
         private double offset = 1;
-        private String url;
+        private final StringProperty url = new SimpleStringProperty(this, "url");
 
         /**
          * Constructs a new marker with the default settings.
@@ -234,22 +236,26 @@ public class HelpPane extends Control {
         }
 
         /**
-         * Returns the optional web link.
+         * The optional web link. If valid, a link icon is displayed.
          *
-         * @return the web link, or {@code null} if none is set
+         * @return the URL property
          */
-        public String getUrl() {
+        public final StringProperty urlProperty() {
             return url;
         }
 
+        public final String getUrl() {
+            return url.get();
+        }
+
         /**
-         * Sets the optional web link. If set, a link icon is displayed.
+         * Configures the optional web link.
          *
          * @param url the web link
          * @return this marker
          */
-        public HelpMarker setUrl(String url) {
-            this.url = url;
+        public final HelpMarker withURL(String url) {
+            this.url.set(url);
             return this;
         }
 
@@ -268,7 +274,7 @@ public class HelpPane extends Control {
          * @param lineDirection the line direction
          * @return this marker
          */
-        public HelpMarker setLineDirection(Direction lineDirection) {
+        public HelpMarker withLineDirection(Direction lineDirection) {
             this.lineDirection = lineDirection;
             return this;
         }
@@ -288,7 +294,7 @@ public class HelpPane extends Control {
          * @param textLocation the text location
          * @return this marker
          */
-        public HelpMarker setTextLocation(Side textLocation) {
+        public HelpMarker withTextLocation(Side textLocation) {
             this.textLocation = textLocation;
             return this;
         }
@@ -308,48 +314,56 @@ public class HelpPane extends Control {
          * @param handleLocation the handle position
          * @return this marker
          */
-        public HelpMarker setHandleLocation(Pos handleLocation) {
+        public HelpMarker withHandleLocation(Pos handleLocation) {
             this.handleLocation = handleLocation;
             return this;
         }
 
         /**
-         * Returns the marker title.
+         * The marker title.
          *
-         * @return the title
+         * @return the title property
          */
-        public String getTitle() {
+        public final StringProperty titleProperty() {
             return title;
         }
 
+        public final String getTitle() {
+            return title.get();
+        }
+
         /**
-         * Sets the marker title.
+         * Configures the marker title.
          *
          * @param title the title
          * @return this marker
          */
-        public HelpMarker setTitle(String title) {
-            this.title = title;
+        public final HelpMarker withTitle(String title) {
+            this.title.set(title);
             return this;
         }
 
         /**
-         * Returns the marker description.
+         * The marker description.
          *
-         * @return the description
+         * @return the description property
          */
-        public String getDescription() {
+        public final StringProperty descriptionProperty() {
             return description;
         }
 
+        public final String getDescription() {
+            return description.get();
+        }
+
         /**
-         * Sets the marker description.
+         * Configures the marker description.
          *
          * @param description the description
          * @return this marker
          */
-        public HelpMarker setDescription(String description) {
-            this.description = description;
+        public final HelpMarker withDescription(String description) {
+            this.description.set(description);
             return this;
         }
 
@@ -368,7 +382,7 @@ public class HelpPane extends Control {
          * @param offset the offset multiplier
          * @return this marker
          */
-        public HelpMarker setOffset(double offset) {
+        public HelpMarker withOffset(double offset) {
             this.offset = offset;
             return this;
         }

@@ -1,6 +1,8 @@
 package com.dlsc.gemsfx.help;
 
 import com.dlsc.gemsfx.FxTestBase;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
@@ -32,13 +34,13 @@ public class HelpPaneTest extends FxTestBase {
     public void markerFluentSetters() {
         HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(new StackPane());
 
-        assertSame(marker, marker.setLineDirection(HelpPane.HelpMarker.Direction.DOWN));
-        assertSame(marker, marker.setTextLocation(Side.LEFT));
-        assertSame(marker, marker.setHandleLocation(Pos.BOTTOM_RIGHT));
-        assertSame(marker, marker.setTitle("Name"));
-        assertSame(marker, marker.setDescription("Enter a name"));
-        assertSame(marker, marker.setOffset(2));
-        assertSame(marker, marker.setUrl("https://example.com"));
+        assertSame(marker, marker.withLineDirection(HelpPane.HelpMarker.Direction.DOWN));
+        assertSame(marker, marker.withTextLocation(Side.LEFT));
+        assertSame(marker, marker.withHandleLocation(Pos.BOTTOM_RIGHT));
+        assertSame(marker, marker.withTitle("Name"));
+        assertSame(marker, marker.withDescription("Enter a name"));
+        assertSame(marker, marker.withOffset(2));
+        assertSame(marker, marker.withURL("https://example.com"));
 
         assertEquals(HelpPane.HelpMarker.Direction.DOWN, marker.getLineDirection());
         assertEquals(Side.LEFT, marker.getTextLocation());
@@ -50,12 +52,30 @@ public class HelpPaneTest extends FxTestBase {
     }
 
     @Test
+    public void markerTextAndUrlCanBeObservedAndBound() {
+        HelpPane.HelpMarker marker = new HelpPane.HelpMarker();
+        StringProperty title = new SimpleStringProperty("First");
+        StringProperty description = new SimpleStringProperty("Details");
+        StringProperty url = new SimpleStringProperty("https://example.com");
+        marker.titleProperty().bind(title);
+        marker.descriptionProperty().bind(description);
+        marker.urlProperty().bind(url);
+
+        title.set("Updated");
+        description.set("Updated details");
+        url.set("https://example.org");
+        assertEquals("Updated", marker.getTitle());
+        assertEquals("Updated details", marker.getDescription());
+        assertEquals("https://example.org", marker.getUrl());
+    }
+
+    @Test
     public void createAttachesMarkerToNodeAndReplacesExistingMarker() {
         StackPane target = new StackPane();
         HelpPane.HelpMarker previous = new HelpPane.HelpMarker();
         target.getProperties().put(HelpPane.HELP_CONTEXT_KEY, previous);
 
-        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(target).setTitle("Name");
+        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(target).withTitle("Name");
 
         assertNotSame(previous, marker);
         assertSame(marker, target.getProperties().get("help.context"));

@@ -11,6 +11,8 @@ import javafx.animation.ParallelTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.beans.InvalidationListener;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.ObjectBinding;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
@@ -205,12 +207,14 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
                 node.localToScene(node.getLayoutBounds()), wrapped);
         Line markerLine = new Line();
 
-        Label titleLabel = new Label(marker.getTitle());
+        Label titleLabel = new Label();
+        titleLabel.textProperty().bind(marker.titleProperty());
         titleLabel.getStyleClass().add("title");
         titleLabel.setWrapText(true);
         titleLabel.setMinHeight(Region.USE_PREF_SIZE);
 
-        Label descriptionLabel = new Label(marker.getDescription());
+        Label descriptionLabel = new Label();
+        descriptionLabel.textProperty().bind(marker.descriptionProperty());
         descriptionLabel.setMaxWidth(200);
         descriptionLabel.setWrapText(true);
         descriptionLabel.setMinHeight(Region.USE_PREF_SIZE);
@@ -224,29 +228,40 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             textBox.getChildren().setAll(titleLabel, descriptionLabel);
         }
 
-        if (marker.getUrl() != null) {
+        ObjectBinding<URL> url = Bindings.createObjectBinding(() -> {
+            if (marker.getUrl() == null) {
+                return null;
+            }
             try {
-                URL url = new URL(marker.getUrl());
-                FontIcon linkIcon = new FontIcon(MaterialDesign.MDI_OPEN_IN_NEW);
-                Label linkLabel = new Label();
-                linkLabel.setGraphic(linkIcon);
-                linkLabel.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-                linkLabel.getStyleClass().add("link-icon");
-                linkLabel.setCursor(Cursor.HAND);
-                linkLabel.setOnMouseClicked(evt -> {
-                    if (Desktop.isDesktopSupported()) {
-                        try {
-                            Desktop.getDesktop().browse(url.toURI());
-                        } catch (Exception ex) {
-                            LOGGER.log(Level.WARNING, "Unable to open help marker URL", ex);
-                        }
-                    }
-                });
-                textBox.getChildren().add(linkLabel);
+                return new URL(marker.getUrl());
             } catch (MalformedURLException ex) {
                 LOGGER.log(Level.WARNING, "Unable to parse help marker URL", ex);
+                return null;
             }
-        }
+        }, marker.urlProperty());
+        Label linkLabel = new Label();
+        linkLabel.setGraphic(new FontIcon(MaterialDesign.MDI_OPEN_IN_NEW));
+        linkLabel.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        linkLabel.getStyleClass().add("link-icon");
+        linkLabel.setCursor(Cursor.HAND);
+        linkLabel.visibleProperty().bind(url.isNotNull());
+        linkLabel.managedProperty().bind(linkLabel.visibleProperty());
+        linkLabel.setOnMouseClicked(evt -> {
+            URL currentUrl = url.get();
+            if (currentUrl != null && Desktop.isDesktopSupported()) {
+                try {
+                    Desktop.getDesktop().browse(currentUrl.toURI());
+                } catch (Exception ex) {
+                    LOGGER.log(Level.WARNING, "Unable to open help marker URL", ex);
+                }
+            }
+        });
+        textBox.getChildren().add(linkLabel);
+
+        HelpPane control = getSkinnable();
+        titleLabel.textProperty().addListener(it -> control.requestLayout());
+        descriptionLabel.textProperty().addListener(it -> control.requestLayout());
+        linkLabel.visibleProperty().addListener(it -> control.requestLayout());
 
         markerLine.getStyleClass().add("marker-line");
         markerLine.setManaged(false);

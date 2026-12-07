@@ -34,9 +34,9 @@ public class HelpPaneApp extends GemApplication {
         projectName.setId("project-name");
         projectName.setPromptText("Project name");
         HelpMarker.create(projectName)
-                .setTitle("Project name")
-                .setDescription("Use a name that makes this project easy to find.")
-                .setTextLocation(Side.RIGHT);
+                .withTitle("Project name")
+                .withDescription("Use a name that makes this project easy to find.")
+                .withTextLocation(Side.RIGHT);
 
         TextField owner = new TextField("Alex Morgan");
         owner.setId("project-owner");
@@ -46,10 +46,10 @@ public class HelpPaneApp extends GemApplication {
         save.setId("save-changes");
         save.setDefaultButton(true);
         HelpMarker.create(save)
-                .setTitle("Save your changes")
-                .setDescription("Save when you are finished editing the project details.")
-                .setLineDirection(Direction.DOWN)
-                .setTextLocation(Side.LEFT);
+                .withTitle("Save your changes")
+                .withDescription("Save when you are finished editing the project details.")
+                .withLineDirection(Direction.DOWN)
+                .withTextLocation(Side.LEFT);
 
         VBox settings = new VBox(12,
                 heading,
