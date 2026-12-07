@@ -5,17 +5,13 @@ import com.dlsc.gemsfx.util.AccessibilityUtil;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Control;
@@ -31,6 +27,8 @@ import java.util.Objects;
  * Call {@link #showHelp(Node)} with the node to snapshot. The pane discovers
  * {@link HelpMarker} instances stored under {@link #HELP_CONTEXT_KEY} in the
  * property maps of the target and its descendants.
+ * Annotations are automatically arranged in lanes around the snapshot and
+ * split into pages when necessary.
  *
  * <pre>{@code
  * HelpMarker.create(field)
@@ -49,8 +47,6 @@ public class HelpPane extends Control {
     private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
     private final BooleanProperty wrapped = new SimpleBooleanProperty(this, "wrapped");
     private final ObjectProperty<Paint> wrapPaint = new SimpleObjectProperty<>(this, "wrapPaint", Color.WHITE);
-    private final DoubleProperty offsetInPixels = new SimpleDoubleProperty(this, "offsetInPixels", 60);
-    private final BooleanProperty automaticLayout = new SimpleBooleanProperty(this, "automaticLayout", true);
     private FadeTransition fadeTransition;
 
     /**
@@ -128,26 +124,6 @@ public class HelpPane extends Control {
     }
 
     /**
-     * Whether marker annotations are placed automatically. Automatic layout
-     * groups annotations into lanes around the snapshot and splits crowded
-     * views into pages. It ignores individual marker placement settings.
-     * When disabled, all markers use their manual settings.
-     *
-     * @return the automatic layout property
-     */
-    public final BooleanProperty automaticLayoutProperty() {
-        return automaticLayout;
-    }
-
-    public final boolean isAutomaticLayout() {
-        return automaticLayout.get();
-    }
-
-    public final void setAutomaticLayout(boolean automaticLayout) {
-        this.automaticLayout.set(automaticLayout);
-    }
-
-    /**
      * Whether the snapshot is surrounded by a colored border. This setting is
      * applied when {@link #showHelp(Node)} is called.
      *
@@ -184,57 +160,12 @@ public class HelpPane extends Control {
     }
 
     /**
-     * The pixel offset applied to the lines that point from markers to the
-     * edge of the target-node snapshot in manual layout mode.
-     *
-     * @return the line offset property
-     */
-    public final DoubleProperty offsetInPixelsProperty() {
-        return offsetInPixels;
-    }
-
-    public final double getOffsetInPixels() {
-        return offsetInPixels.get();
-    }
-
-    public final void setOffsetInPixels(double offsetInPixels) {
-        this.offsetInPixels.set(offsetInPixels);
-    }
-
-    /**
      * Describes one annotated location in a help pane.
      */
     public static class HelpMarker {
 
-        /**
-         * The direction in which a marker line extends from the target snapshot
-         * in manual layout mode.
-         */
-        public enum Direction {
-            /**
-             * Extends the line upward.
-             */
-            UP,
-            /**
-             * Extends the line downward.
-             */
-            DOWN,
-            /**
-             * Extends the line to the right.
-             */
-            RIGHT,
-            /**
-             * Extends the line to the left.
-             */
-            LEFT
-        }
-
-        private Direction lineDirection = Direction.UP;
-        private Side textLocation = Side.RIGHT;
-        private Pos handleLocation = Pos.CENTER;
         private final StringProperty title = new SimpleStringProperty(this, "title", "Title");
         private final StringProperty description = new SimpleStringProperty(this, "description", "");
-        private double offset = 1;
         private final StringProperty url = new SimpleStringProperty(this, "url");
 
         /**
@@ -278,66 +209,6 @@ public class HelpPane extends Control {
          */
         public final HelpMarker withURL(String url) {
             this.url.set(url);
-            return this;
-        }
-
-        /**
-         * Returns the direction in which the marker line extends.
-         *
-         * @return the line direction
-         */
-        public Direction getLineDirection() {
-            return lineDirection;
-        }
-
-        /**
-         * Sets the direction in which the marker line extends in manual layout mode.
-         *
-         * @param lineDirection the line direction
-         * @return this marker
-         */
-        public HelpMarker withLineDirection(Direction lineDirection) {
-            this.lineDirection = lineDirection;
-            return this;
-        }
-
-        /**
-         * Returns the location of the text relative to the marker line.
-         *
-         * @return the text location
-         */
-        public Side getTextLocation() {
-            return textLocation;
-        }
-
-        /**
-         * Sets the location of the text relative to the marker line in manual layout mode.
-         *
-         * @param textLocation the text location
-         * @return this marker
-         */
-        public HelpMarker withTextLocation(Side textLocation) {
-            this.textLocation = textLocation;
-            return this;
-        }
-
-        /**
-         * Returns the position of the circular handle on the annotated node.
-         *
-         * @return the handle position
-         */
-        public Pos getHandleLocation() {
-            return handleLocation;
-        }
-
-        /**
-         * Sets the position of the circular handle on the annotated node in manual layout mode.
-         *
-         * @param handleLocation the handle position
-         * @return this marker
-         */
-        public HelpMarker withHandleLocation(Pos handleLocation) {
-            this.handleLocation = handleLocation;
             return this;
         }
 
@@ -389,25 +260,6 @@ public class HelpPane extends Control {
             return this;
         }
 
-        /**
-         * Returns the marker's line offset multiplier.
-         *
-         * @return the offset multiplier
-         */
-        public double getOffset() {
-            return offset;
-        }
-
-        /**
-         * Sets the marker's line offset multiplier in manual layout mode.
-         *
-         * @param offset the offset multiplier
-         * @return this marker
-         */
-        public HelpMarker withOffset(double offset) {
-            this.offset = offset;
-            return this;
-        }
     }
 
 }

@@ -3,8 +3,6 @@ package com.dlsc.gemsfx.help;
 import com.dlsc.gemsfx.FxTestBase;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -34,12 +32,8 @@ public class HelpPaneTest extends FxTestBase {
     public void markerDefaults() {
         HelpPane.HelpMarker marker = new HelpPane.HelpMarker();
 
-        assertEquals(HelpPane.HelpMarker.Direction.UP, marker.getLineDirection());
-        assertEquals(Side.RIGHT, marker.getTextLocation());
-        assertEquals(Pos.CENTER, marker.getHandleLocation());
         assertEquals("Title", marker.getTitle());
         assertEquals("", marker.getDescription());
-        assertEquals(1, marker.getOffset(), 0);
         assertNull(marker.getUrl());
     }
 
@@ -47,20 +41,12 @@ public class HelpPaneTest extends FxTestBase {
     public void markerFluentSetters() {
         HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(new StackPane());
 
-        assertSame(marker, marker.withLineDirection(HelpPane.HelpMarker.Direction.DOWN));
-        assertSame(marker, marker.withTextLocation(Side.LEFT));
-        assertSame(marker, marker.withHandleLocation(Pos.BOTTOM_RIGHT));
         assertSame(marker, marker.withTitle("Name"));
         assertSame(marker, marker.withDescription("Enter a name"));
-        assertSame(marker, marker.withOffset(2));
         assertSame(marker, marker.withURL("https://example.com"));
 
-        assertEquals(HelpPane.HelpMarker.Direction.DOWN, marker.getLineDirection());
-        assertEquals(Side.LEFT, marker.getTextLocation());
-        assertEquals(Pos.BOTTOM_RIGHT, marker.getHandleLocation());
         assertEquals("Name", marker.getTitle());
         assertEquals("Enter a name", marker.getDescription());
-        assertEquals(2, marker.getOffset(), 0);
         assertEquals("https://example.com", marker.getUrl());
     }
 
@@ -100,12 +86,10 @@ public class HelpPaneTest extends FxTestBase {
         HelpPane pane = layout(invoke(HelpPane::new));
 
         assertTrue(pane.getStyleClass().contains("help-pane"));
-        assertEquals(60, pane.getOffsetInPixels(), 0);
         assertNotNull(pane.getUserAgentStylesheet());
         assertNotNull(pane.getSkin());
         assertNull(pane.getHelpTarget());
         assertFalse(pane.isWrapped());
-        assertTrue(pane.isAutomaticLayout());
         assertEquals(Color.WHITE, pane.getWrapPaint());
         assertEquals(AccessibleRole.PARENT, pane.getAccessibleRole());
     }

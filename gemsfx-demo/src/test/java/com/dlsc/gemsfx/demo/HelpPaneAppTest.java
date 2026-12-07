@@ -4,7 +4,6 @@ import com.dlsc.gemsfx.help.HelpPane;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -59,13 +58,7 @@ public class HelpPaneAppTest {
                 assertFalse(root.lookup("#save-changes").getProperties().containsKey(HelpPane.HELP_CONTEXT_KEY));
                 add.fire();
                 assertFalse(show.isDisabled());
-                HelpPane pane = (HelpPane) root.lookup(".help-pane");
-                CheckBox automatic = (CheckBox) root.lookup(".check-box");
-                assertNotNull(automatic, "The demo must expose the layout mode");
-                assertTrue(automatic.isSelected());
-                assertTrue(pane.isAutomaticLayout());
-                automatic.fire();
-                assertFalse(pane.isAutomaticLayout());
+                assertNull(root.lookup(".check-box"), "The demo should not expose manual layout");
                 finished.complete(null);
             } catch (Throwable ex) {
                 finished.completeExceptionally(ex);

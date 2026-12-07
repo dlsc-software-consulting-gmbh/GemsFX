@@ -6,7 +6,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ToolBar;
@@ -97,9 +96,7 @@ public class HelpPaneComplexApp extends GemApplication {
         Button showHelp = new Button("Show help");
         showHelp.setId("show-help");
         showHelp.setOnAction(event -> helpPane.showHelp(client));
-        CheckBox automatic = new CheckBox("Automatic layout");
-        automatic.selectedProperty().bindBidirectional(helpPane.automaticLayoutProperty());
-        HBox controls = new HBox(12, automatic, showHelp);
+        HBox controls = new HBox(12, showHelp);
         controls.setAlignment(Pos.CENTER_RIGHT);
         controls.setPadding(new Insets(10));
 

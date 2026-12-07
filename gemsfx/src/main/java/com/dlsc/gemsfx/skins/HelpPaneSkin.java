@@ -2,7 +2,6 @@ package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.help.HelpPane;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker.Direction;
 import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -20,7 +19,6 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -41,13 +39,10 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Line;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
-import javafx.scene.shape.Shape;
-import javafx.scene.text.TextAlignment;
 import javafx.scene.transform.Translate;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -88,11 +83,10 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     private int dotWindowStart = -1;
     private int dotWindowSize = -1;
     private int dotsPageCount = -1;
-    private final Map<MarkerView, Shape> markerLineMap = new LinkedHashMap<>();
+    private final Map<MarkerView, Path> markerLineMap = new LinkedHashMap<>();
     private final Map<MarkerView, VBox> markerTextBoxMap = new LinkedHashMap<>();
     private final Map<MarkerView, ScrollPane> markerTextPaneMap = new LinkedHashMap<>();
     private final InvalidationListener contextListener = it -> updateView();
-    private final InvalidationListener layoutModeListener = it -> updateView();
 
     private Timeline imageTimeline;
     private Animation activeAnimation;
@@ -154,7 +148,6 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         getChildren().addAll(background, imageView, pageControls);
 
         control.helpTargetProperty().addListener(contextListener);
-        control.automaticLayoutProperty().addListener(layoutModeListener);
         updateView();
     }
 
@@ -162,7 +155,6 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     public void dispose() {
         stopActiveAnimation();
         getSkinnable().helpTargetProperty().removeListener(contextListener);
-        getSkinnable().automaticLayoutProperty().removeListener(layoutModeListener);
         super.dispose();
     }
 
@@ -270,10 +262,8 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
         MarkerView markerView = new MarkerView(marker, targetBounds,
                 node.localToScene(node.getLayoutBounds()), wrapped);
-        Shape markerLine = getSkinnable().isAutomaticLayout() ? new Path() : new Line();
-        if (markerLine instanceof Path) {
-            ((Path) markerLine).setFill(null);
-        }
+        Path markerLine = new Path();
+        markerLine.setFill(null);
 
         Label titleLabel = new Label();
         titleLabel.textProperty().bind(marker.titleProperty());
@@ -290,11 +280,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
 
         VBox textBox = new VBox();
         textBox.getStyleClass().add("text-box");
-        if (!getSkinnable().isAutomaticLayout() && marker.getLineDirection() == Direction.DOWN) {
-            textBox.getChildren().setAll(descriptionLabel, titleLabel);
-        } else {
-            textBox.getChildren().setAll(titleLabel, descriptionLabel);
-        }
+        textBox.getChildren().setAll(titleLabel, descriptionLabel);
 
         ObjectBinding<URL> url = Bindings.createObjectBinding(() -> {
             if (marker.getUrl() == null) {
@@ -353,9 +339,6 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         markerLine.setOpacity(0);
         textPane.setOpacity(0);
 
-        KeyValue keyValueX = null;
-        KeyValue keyValueY = null;
-        final int outOfSightValue = 100;
         Point2D point = calculateMarkerLocation(markerView)
                 .subtract(markerView.prefWidth(-1) / 2, markerView.prefHeight(-1) / 2);
 
@@ -363,91 +346,27 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         markerView.setLayoutY(point.getY());
         markerView.resize(markerView.prefWidth(-1), markerView.prefHeight(-1));
 
-        Pos animationPosition = getSkinnable().isAutomaticLayout() ? Pos.CENTER : marker.getHandleLocation();
-        switch (animationPosition.getVpos()) {
-            case TOP:
-                markerView.setLayoutY(-outOfSightValue);
-                keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
-                break;
-            case BOTTOM:
-                markerView.setLayoutY(getSkinnable().getHeight() + outOfSightValue);
-                keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
-                break;
-            default:
-                break;
-        }
-
-        switch (animationPosition.getHpos()) {
-            case LEFT:
-                markerView.setLayoutX(-outOfSightValue);
-                keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
-                break;
-            case RIGHT:
-                markerView.setLayoutX(getSkinnable().getWidth() + outOfSightValue);
-                keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
-                break;
-            default:
-                break;
-        }
-
-        List<KeyValue> values = new ArrayList<>();
-        if (keyValueX != null) {
-            values.add(keyValueX);
-        }
-        if (keyValueY != null) {
-            values.add(keyValueY);
-        }
-
-        KeyFrame moveMarker = new KeyFrame(Duration.millis(250), values.toArray(new KeyValue[0]));
         KeyFrame showMarker = new KeyFrame(Duration.millis(250), new KeyValue(markerView.opacityProperty(), 1));
-        markerTimeline.getKeyFrames().addAll(moveMarker, showMarker);
+        markerTimeline.getKeyFrames().add(showMarker);
         return markerTimeline;
     }
 
     private void animateLines() {
         SequentialTransition sequentialTransition = new SequentialTransition();
 
-        if (getSkinnable().isAutomaticLayout()) {
-            layoutAutomaticMarkers();
-        }
+        layoutAutomaticMarkers();
         for (MarkerView markerView : markerLineMap.keySet()) {
             if (!markerView.isVisible()) {
                 continue;
             }
-            HelpMarker marker = markerView.getMarker();
-            Shape line = markerLineMap.get(markerView);
-            FadeTransition fadeLine = new FadeTransition(Duration.millis(150), line);
+            Path path = markerLineMap.get(markerView);
+            FadeTransition fadeLine = new FadeTransition(Duration.millis(150), path);
             fadeLine.setToValue(1);
-            KeyFrame keyFrame;
-
-            if (line instanceof Path) {
-                Path path = (Path) line;
-                double length = Math.max(1, pathLength(path));
-                path.getStrokeDashArray().setAll(length, length);
-                path.setStrokeDashOffset(length);
-                keyFrame = new KeyFrame(Duration.millis(150),
-                        new KeyValue(path.strokeDashOffsetProperty(), 0));
-            } else {
-                Line manualLine = (Line) line;
-                Point2D lineEnd = calculateLineEnd(markerView);
-                switch (marker.getLineDirection()) {
-                    case UP:
-                    case DOWN:
-                        KeyValue lineEndY = new KeyValue(manualLine.endYProperty(), lineEnd.getY());
-                        manualLine.setEndX(lineEnd.getX());
-                        manualLine.setEndY(manualLine.getStartY());
-                        keyFrame = new KeyFrame(Duration.millis(150), lineEndY);
-                        break;
-                    case LEFT:
-                    case RIGHT:
-                    default:
-                        KeyValue lineEndX = new KeyValue(manualLine.endXProperty(), lineEnd.getX());
-                        manualLine.setEndX(manualLine.getStartX());
-                        manualLine.setEndY(lineEnd.getY());
-                        keyFrame = new KeyFrame(Duration.millis(150), lineEndX);
-                        break;
-                }
-            }
+            double length = Math.max(1, pathLength(path));
+            path.getStrokeDashArray().setAll(length, length);
+            path.setStrokeDashOffset(length);
+            KeyFrame keyFrame = new KeyFrame(Duration.millis(150),
+                    new KeyValue(path.strokeDashOffsetProperty(), 0));
 
             Timeline lineTimeline = new Timeline(keyFrame);
             sequentialTransition.getChildren().add(new ParallelTransition(fadeLine, lineTimeline));
@@ -474,29 +393,8 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     }
 
     private Point2D calculateMarkerLocation(MarkerView view) {
-        boolean automatic = getSkinnable().isAutomaticLayout();
-        return new Point2D(view.getRelativeX(scale, automatic) + imageLocationX,
-                view.getRelativeY(scale, automatic) + imageLocationY);
-    }
-
-    private Point2D calculateLineEnd(MarkerView view) {
-        Point2D point = calculateMarkerLocation(view);
-        double x = point.getX();
-        double y = point.getY();
-        double pixelOffset = getSkinnable().getOffsetInPixels() * view.getMarker().getOffset();
-
-        switch (view.getMarker().getLineDirection()) {
-            case UP:
-                return new Point2D(x, imageLocationY - pixelOffset);
-            case RIGHT:
-                return new Point2D(imageLocationX + imageWidth + pixelOffset, y);
-            case LEFT:
-                return new Point2D(imageLocationX - pixelOffset, y);
-            case DOWN:
-                return new Point2D(x, imageLocationY + imageHeight + pixelOffset);
-            default:
-                throw new IllegalArgumentException("Unknown line direction: " + view.getMarker().getLineDirection());
-        }
+        return new Point2D(view.getRelativeX(scale) + imageLocationX,
+                view.getRelativeY(scale) + imageLocationY);
     }
 
     @Override
@@ -515,16 +413,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         imageView.setFitHeight(imageHeight);
         imageView.resizeRelocate(imageLocationX, imageLocationY, imageWidth, imageHeight);
 
-        if (getSkinnable().isAutomaticLayout()) {
-            layoutAutomaticMarkers();
-        } else {
-            pageControls.setVisible(false);
-            for (Node node : getChildren()) {
-                if (node instanceof MarkerView) {
-                    layoutMarker((MarkerView) node);
-                }
-            }
-        }
+        layoutAutomaticMarkers();
     }
 
     private void changePage(int page) {
@@ -541,10 +430,8 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         markerLineMap.forEach((view, line) -> {
             view.setOpacity(1);
             line.setOpacity(1);
-            if (line instanceof Path) {
-                line.getStrokeDashArray().clear();
-                line.setStrokeDashOffset(0);
-            }
+            line.getStrokeDashArray().clear();
+            line.setStrokeDashOffset(0);
             markerTextPaneMap.get(view).setOpacity(1);
         });
     }
@@ -623,7 +510,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             double markerHeight = view.prefHeight(-1);
             view.resizeRelocate(anchor.getX() - markerWidth / 2, anchor.getY() - markerHeight / 2,
                     markerWidth, markerHeight);
-            Path path = (Path) markerLineMap.get(view);
+            Path path = markerLineMap.get(view);
             setRoute(path, placement.route);
             ScrollPane textPane = markerTextPaneMap.get(view);
             Bounds bounds = placement.bounds;
@@ -669,70 +556,6 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
                 dot.setTooltip(new Tooltip(text));
             }
         }
-    }
-
-    void layoutMarker(MarkerView view) {
-        double preferredWidth = view.prefWidth(-1);
-        double preferredHeight = view.prefHeight(-1);
-        Point2D point = calculateMarkerLocation(view);
-        double x = point.getX();
-        double y = point.getY();
-        view.resizeRelocate(x - preferredWidth / 2, y - preferredHeight / 2, preferredWidth, preferredHeight);
-
-        HelpMarker marker = view.getMarker();
-        Line line = (Line) markerLineMap.get(view);
-        line.setStartX(x);
-        line.setStartY(y);
-        Point2D lineEnd = calculateLineEnd(view);
-        line.setEndX(lineEnd.getX());
-        line.setEndY(lineEnd.getY());
-
-        final int offsetConstant = 60;
-        VBox textBox = markerTextBoxMap.get(view);
-        ScrollPane textPane = markerTextPaneMap.get(view);
-        double halfStroke = line.getStrokeWidth() / 2;
-        double textBoxWidth = Math.min(textBox.prefWidth(-1), getSkinnable().getWidth());
-        double textBoxHeight = Math.min(textBox.prefHeight(textBoxWidth), getSkinnable().getHeight());
-        double textX;
-        double textY;
-
-        switch (marker.getLineDirection()) {
-            case UP:
-                if (marker.getTextLocation() == Side.RIGHT) {
-                    textX = x;
-                } else {
-                    textBox.setAlignment(Pos.TOP_RIGHT);
-                    textX = x - textBoxWidth;
-                    alignText(textBox);
-                }
-                textY = line.getEndY() - halfStroke;
-                break;
-            case RIGHT:
-                textX = line.getEndX() - offsetConstant / 2d;
-                textY = y - halfStroke;
-                break;
-            case LEFT:
-                textBox.setAlignment(Pos.TOP_RIGHT);
-                textX = line.getEndX() - textBoxWidth + offsetConstant / 2d;
-                textY = y - halfStroke;
-                alignText(textBox);
-                break;
-            case DOWN:
-                if (marker.getTextLocation() == Side.RIGHT) {
-                    textX = x;
-                } else {
-                    textBox.setAlignment(Pos.TOP_RIGHT);
-                    textX = x - textBoxWidth;
-                    alignText(textBox);
-                }
-                textY = line.getEndY() - textBoxHeight + halfStroke;
-                break;
-            default:
-                throw new IllegalArgumentException("Unknown line direction: " + marker.getLineDirection());
-        }
-        textX = Math.max(0, Math.min(textX, getSkinnable().getWidth() - textBoxWidth));
-        textY = Math.max(0, Math.min(textY, getSkinnable().getHeight() - textBoxHeight));
-        textPane.resizeRelocate(textX, textY, textBoxWidth, textBoxHeight);
     }
 
     private static void setRoute(Path path, List<Point2D> route) {
@@ -803,13 +626,6 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         imageLocationY = insets.getTop() + (contentHeight - imageHeight) / 2;
     }
 
-    private void alignText(VBox textBox) {
-        textBox.getChildren().stream()
-                .filter(node -> node instanceof Label)
-                .map(node -> (Label) node)
-                .forEach(label -> label.setTextAlignment(TextAlignment.RIGHT));
-    }
-
     static class MarkerView extends Region {
 
         private final HelpMarker marker;
@@ -830,35 +646,13 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         }
 
         double getRelativeX(double scale) {
-            return getRelativeX(scale, false);
-        }
-
-        double getRelativeX(double scale, boolean automatic) {
-            double x = (nodeBounds.getMinX() - targetBounds.getMinX() + (wrapped ? 20 : 0)) * scale;
-            switch ((automatic ? Pos.CENTER : marker.getHandleLocation()).getHpos()) {
-                case CENTER:
-                    return x + nodeBounds.getWidth() / 2 * scale;
-                case RIGHT:
-                    return x + nodeBounds.getWidth() * scale;
-                default:
-                    return x;
-            }
+            return (nodeBounds.getMinX() - targetBounds.getMinX()
+                    + (wrapped ? 20 : 0) + nodeBounds.getWidth() / 2) * scale;
         }
 
         double getRelativeY(double scale) {
-            return getRelativeY(scale, false);
-        }
-
-        double getRelativeY(double scale, boolean automatic) {
-            double y = (nodeBounds.getMinY() - targetBounds.getMinY() + (wrapped ? 20 : 0)) * scale;
-            switch ((automatic ? Pos.CENTER : marker.getHandleLocation()).getVpos()) {
-                case CENTER:
-                    return y + nodeBounds.getHeight() / 2 * scale;
-                case BOTTOM:
-                    return y + nodeBounds.getHeight() * scale;
-                default:
-                    return y;
-            }
+            return (nodeBounds.getMinY() - targetBounds.getMinY()
+                    + (wrapped ? 20 : 0) + nodeBounds.getHeight() / 2) * scale;
         }
     }
 }
