@@ -1,25 +1,20 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpContext;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker.Direction;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
-import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
-import java.util.List;
 
 /**
  * Demonstrates the {@link HelpPane} overlay with markers on a small project settings form.
@@ -38,6 +33,10 @@ public class HelpPaneApp extends GemApplication {
         TextField projectName = new TextField("Website redesign");
         projectName.setId("project-name");
         projectName.setPromptText("Project name");
+        projectName.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+                .setTitle("Project name")
+                .setDescription("Use a name that makes this project easy to find.")
+                .setTextLocation(Side.RIGHT));
 
         TextField owner = new TextField("Alex Morgan");
         owner.setId("project-owner");
@@ -46,6 +45,11 @@ public class HelpPaneApp extends GemApplication {
         Button save = new Button("Save changes");
         save.setId("save-changes");
         save.setDefaultButton(true);
+        save.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+                .setTitle("Save your changes")
+                .setDescription("Save when you are finished editing the project details.")
+                .setLineDirection(Direction.DOWN)
+                .setTextLocation(Side.LEFT));
 
         VBox settings = new VBox(12,
                 heading,
@@ -59,7 +63,7 @@ public class HelpPaneApp extends GemApplication {
         settings.setMaxHeight(Region.USE_PREF_SIZE);
 
         Button showHelp = new Button("Show help");
-        showHelp.setOnAction(evt -> helpPane.setContext(createHelpContext(settings)));
+        showHelp.setOnAction(evt -> helpPane.showHelp(settings));
 
         HBox toolbar = new HBox(showHelp);
         toolbar.setAlignment(Pos.CENTER_RIGHT);
@@ -73,31 +77,6 @@ public class HelpPaneApp extends GemApplication {
         stage.setTitle("Help Pane");
         stage.setScene(new Scene(root, 800, 500));
         stage.show();
-    }
-
-    private HelpContext createHelpContext(Node settings) {
-        return new HelpContext() {
-            @Override
-            public Node getHelpTargetNode() {
-                return settings;
-            }
-
-            @Override
-            public List<HelpMarker> getHelpMarkers() {
-                return List.of(
-                        HelpMarker.create()
-                                .setSelector("#project-name")
-                                .setTitle("Project name")
-                                .setDescription("Use a name that makes this project easy to find.")
-                                .setTextLocation(Side.RIGHT),
-                        HelpMarker.create()
-                                .setSelector("#save-changes")
-                                .setTitle("Save your changes")
-                                .setDescription("Save when you are finished editing the project details.")
-                                .setLineDirection(Direction.DOWN)
-                                .setTextLocation(Side.LEFT));
-            }
-        };
     }
 
     public static void main(String[] args) {

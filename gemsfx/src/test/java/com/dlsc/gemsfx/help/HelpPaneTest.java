@@ -4,12 +4,9 @@ import com.dlsc.gemsfx.FxTestBase;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
-import javafx.scene.Node;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import org.junit.Test;
-
-import java.util.Collections;
-import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -28,7 +25,6 @@ public class HelpPaneTest extends FxTestBase {
         assertEquals("Title", marker.getTitle());
         assertEquals("", marker.getDescription());
         assertEquals(1, marker.getOffset(), 0);
-        assertNull(marker.getSelector());
         assertNull(marker.getUrl());
     }
 
@@ -36,7 +32,6 @@ public class HelpPaneTest extends FxTestBase {
     public void markerFluentSetters() {
         HelpPane.HelpMarker marker = HelpPane.HelpMarker.create();
 
-        assertSame(marker, marker.setSelector(".field"));
         assertSame(marker, marker.setLineDirection(HelpPane.HelpMarker.Direction.DOWN));
         assertSame(marker, marker.setTextLocation(Side.LEFT));
         assertSame(marker, marker.setHandleLocation(Pos.BOTTOM_RIGHT));
@@ -45,7 +40,6 @@ public class HelpPaneTest extends FxTestBase {
         assertSame(marker, marker.setOffset(2));
         assertSame(marker, marker.setUrl("https://example.com"));
 
-        assertEquals(".field", marker.getSelector());
         assertEquals(HelpPane.HelpMarker.Direction.DOWN, marker.getLineDirection());
         assertEquals(Side.LEFT, marker.getTextLocation());
         assertEquals(Pos.BOTTOM_RIGHT, marker.getHandleLocation());
@@ -56,24 +50,6 @@ public class HelpPaneTest extends FxTestBase {
     }
 
     @Test
-    public void contextDefaults() {
-        HelpPane.HelpContext context = new HelpPane.HelpContext() {
-            @Override
-            public Node getHelpTargetNode() {
-                return null;
-            }
-
-            @Override
-            public List<HelpPane.HelpMarker> getHelpMarkers() {
-                return Collections.emptyList();
-            }
-        };
-
-        assertFalse(context.isWrapped());
-        assertEquals(Color.WHITE, context.getWrapPaint());
-    }
-
-    @Test
     public void controlDefaultsAndStylesheet() {
         HelpPane pane = layout(invoke(HelpPane::new));
 
@@ -81,33 +57,20 @@ public class HelpPaneTest extends FxTestBase {
         assertEquals(60, pane.getOffsetInPixels(), 0);
         assertNotNull(pane.getUserAgentStylesheet());
         assertNotNull(pane.getSkin());
-        assertNull(pane.getContext());
+        assertNull(pane.getHelpTarget());
+        assertFalse(pane.isWrapped());
+        assertEquals(Color.WHITE, pane.getWrapPaint());
         assertEquals(AccessibleRole.PARENT, pane.getAccessibleRole());
     }
 
     @Test
-    public void contextPropertyStoresContext() {
+    public void showAndHideHelpUpdateTarget() {
         HelpPane pane = invoke(HelpPane::new);
-        HelpPane.HelpContext context = new HelpPane.HelpContext() {
-            @Override
-            public Node getHelpTargetNode() {
-                return null;
-            }
-
-            @Override
-            public List<HelpPane.HelpMarker> getHelpMarkers() {
-                return Collections.emptyList();
-            }
-
-            @Override
-            public Color getWrapPaint() {
-                return Color.WHITE;
-            }
-        };
-
-        runFx(() -> pane.setContext(context));
-
-        assertSame(context, pane.getContext());
-        assertSame(context, pane.contextProperty().get());
+        StackPane target = new StackPane();
+        runFx(() -> pane.showHelp(target));
+        assertSame(target, pane.getHelpTarget());
+        assertSame(target, pane.helpTargetProperty().get());
+        runFx(pane::hideHelp);
+        assertNull(pane.getHelpTarget());
     }
 }

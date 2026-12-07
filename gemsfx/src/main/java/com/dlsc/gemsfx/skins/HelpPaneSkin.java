@@ -1,7 +1,6 @@
 package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpContext;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker.Direction;
 import javafx.animation.Animation;
@@ -19,6 +18,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -43,10 +43,9 @@ import java.awt.Desktop;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -58,9 +57,9 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     private static final Logger LOGGER = Logger.getLogger(HelpPaneSkin.class.getName());
 
     private final ImageView imageView;
-    private final Map<MarkerView, Line> markerLineMap = new HashMap<>();
-    private final Map<MarkerView, VBox> markerTextBoxMap = new HashMap<>();
-    private final Map<MarkerView, ScrollPane> markerTextPaneMap = new HashMap<>();
+    private final Map<MarkerView, Line> markerLineMap = new LinkedHashMap<>();
+    private final Map<MarkerView, VBox> markerTextBoxMap = new LinkedHashMap<>();
+    private final Map<MarkerView, ScrollPane> markerTextPaneMap = new LinkedHashMap<>();
     private final InvalidationListener contextListener = it -> updateView();
 
     private Timeline imageTimeline;
@@ -91,24 +90,24 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
 
         StackPane background = new StackPane();
         background.getStyleClass().add("background");
-        background.setOnMouseClicked(evt -> control.setContext(null));
+        background.setOnMouseClicked(evt -> control.hideHelp());
         getChildren().addAll(background, imageView);
 
-        control.contextProperty().addListener(contextListener);
+        control.helpTargetProperty().addListener(contextListener);
         updateView();
     }
 
     @Override
     public void dispose() {
         stopActiveAnimation();
-        getSkinnable().contextProperty().removeListener(contextListener);
+        getSkinnable().helpTargetProperty().removeListener(contextListener);
         super.dispose();
     }
 
     private void updateView() {
-        HelpContext context = getSkinnable().getContext();
-        if (context != null && context.getHelpTargetNode() != null) {
-            showContext(context);
+        Node target = getSkinnable().getHelpTarget();
+        if (target != null) {
+            showTarget(target);
         } else {
             stopActiveAnimation();
         }
@@ -116,28 +115,28 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         getSkinnable().requestLayout();
     }
 
-    private void showContext(HelpContext context) {
+    private void showTarget(Node helpTargetNode) {
         stopActiveAnimation();
         getChildren().removeIf(node -> !(node instanceof StackPane) && !(node instanceof ImageView));
         markerLineMap.clear();
         markerTextBoxMap.clear();
         markerTextPaneMap.clear();
 
-        Node helpTargetNode = context.getHelpTargetNode();
         Bounds layoutBounds = helpTargetNode.getLayoutBounds();
         int snapshotWidth = (int) layoutBounds.getWidth();
         int snapshotHeight = (int) layoutBounds.getHeight();
+        boolean wrapped = getSkinnable().isWrapped();
 
-        if (context.isWrapped()) {
+        if (wrapped) {
             snapshotWidth += 60;
             snapshotHeight += 60;
         }
 
         WritableImage writableImage = new WritableImage(snapshotWidth, snapshotHeight);
         SnapshotParameters parameters = new SnapshotParameters();
-        if (context.isWrapped()) {
+        if (wrapped) {
             parameters.setTransform(new Translate(20, 20));
-            parameters.setFill(context.getWrapPaint());
+            parameters.setFill(getSkinnable().getWrapPaint());
         } else {
             parameters.setFill(Color.TRANSPARENT);
         }
@@ -162,158 +161,166 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         KeyValue heightValue = new KeyValue(imageView.fitHeightProperty(), imageHeight);
         KeyFrame keyFrame = new KeyFrame(Duration.millis(250), layoutXValue, layoutYValue, widthValue, heightValue);
 
-        imageTimeline = new Timeline(keyFrame);
-        activeAnimation = imageTimeline;
-        imageTimeline.setOnFinished(evt -> {
-            if (getSkinnable().getContext() != context) {
+        Timeline timeline = new Timeline(keyFrame);
+        imageTimeline = timeline;
+        activeAnimation = timeline;
+        timeline.setOnFinished(evt -> {
+            if (imageTimeline != timeline || getSkinnable().getHelpTarget() != helpTargetNode) {
                 return;
             }
 
             ParallelTransition parallelTransition = new ParallelTransition();
-            context.getHelpMarkers().forEach(marker ->
-                    parallelTransition.getChildren().add(createMarker(helpTargetNode, marker)));
+            addMarkers(helpTargetNode, helpTargetNode, wrapped, parallelTransition);
             getSkinnable().requestLayout();
             activeAnimation = parallelTransition;
             parallelTransition.setOnFinished(event -> {
-                if (getSkinnable().getContext() == context) {
-                    animateLines(context);
+                if (activeAnimation == parallelTransition && getSkinnable().getHelpTarget() == helpTargetNode) {
+                    animateLines();
                 }
             });
             parallelTransition.play();
         });
-        imageTimeline.play();
+        timeline.play();
     }
 
-    Animation createMarker(Node targetNode, HelpMarker marker) {
-        Set<Node> nodes = targetNode.lookupAll(marker.getSelector());
+    private void addMarkers(Node target, Node node, boolean wrapped, ParallelTransition transition) {
+        if (node.hasProperties()) {
+            Object value = node.getProperties().get(HelpPane.HELP_CONTEXT_KEY);
+            if (value instanceof HelpMarker) {
+                transition.getChildren().add(createMarker(target, node, (HelpMarker) value, wrapped));
+            }
+        }
+        if (node instanceof Parent) {
+            for (Node child : ((Parent) node).getChildrenUnmodifiable()) {
+                addMarkers(target, child, wrapped, transition);
+            }
+        }
+    }
+
+    Animation createMarker(Node targetNode, Node node, HelpMarker marker, boolean wrapped) {
         Timeline markerTimeline = new Timeline();
 
-        if (nodes != null) {
-            Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
-            nodes.forEach(node -> {
-                MarkerView markerView = new MarkerView(marker, targetBounds,
-                        node.localToScene(node.getLayoutBounds()), getSkinnable().getContext().isWrapped());
-                Line markerLine = new Line();
+        Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
+        MarkerView markerView = new MarkerView(marker, targetBounds,
+                node.localToScene(node.getLayoutBounds()), wrapped);
+        Line markerLine = new Line();
 
-                Label titleLabel = new Label(marker.getTitle());
-                titleLabel.getStyleClass().add("title");
-                titleLabel.setWrapText(true);
-                titleLabel.setMinHeight(Region.USE_PREF_SIZE);
+        Label titleLabel = new Label(marker.getTitle());
+        titleLabel.getStyleClass().add("title");
+        titleLabel.setWrapText(true);
+        titleLabel.setMinHeight(Region.USE_PREF_SIZE);
 
-                Label descriptionLabel = new Label(marker.getDescription());
-                descriptionLabel.setMaxWidth(200);
-                descriptionLabel.setWrapText(true);
-                descriptionLabel.setMinHeight(Region.USE_PREF_SIZE);
-                descriptionLabel.getStyleClass().add("description");
+        Label descriptionLabel = new Label(marker.getDescription());
+        descriptionLabel.setMaxWidth(200);
+        descriptionLabel.setWrapText(true);
+        descriptionLabel.setMinHeight(Region.USE_PREF_SIZE);
+        descriptionLabel.getStyleClass().add("description");
 
-                VBox textBox = new VBox();
-                textBox.getStyleClass().add("text-box");
-                if (marker.getLineDirection() == Direction.DOWN) {
-                    textBox.getChildren().setAll(descriptionLabel, titleLabel);
-                } else {
-                    textBox.getChildren().setAll(titleLabel, descriptionLabel);
-                }
-
-                if (marker.getUrl() != null) {
-                    try {
-                        URL url = new URL(marker.getUrl());
-                        FontIcon linkIcon = new FontIcon(MaterialDesign.MDI_OPEN_IN_NEW);
-                        Label linkLabel = new Label();
-                        linkLabel.setGraphic(linkIcon);
-                        linkLabel.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-                        linkLabel.getStyleClass().add("link-icon");
-                        linkLabel.setCursor(Cursor.HAND);
-                        linkLabel.setOnMouseClicked(evt -> {
-                            if (Desktop.isDesktopSupported()) {
-                                try {
-                                    Desktop.getDesktop().browse(url.toURI());
-                                } catch (Exception ex) {
-                                    LOGGER.log(Level.WARNING, "Unable to open help marker URL", ex);
-                                }
-                            }
-                        });
-                        textBox.getChildren().add(linkLabel);
-                    } catch (MalformedURLException ex) {
-                        LOGGER.log(Level.WARNING, "Unable to parse help marker URL", ex);
-                    }
-                }
-
-                markerLine.getStyleClass().add("marker-line");
-                markerLine.setManaged(false);
-                ScrollPane textPane = new ScrollPane(textBox);
-                textPane.getStyleClass().add("text-scroll-pane");
-                textPane.setManaged(false);
-                textPane.setFitToWidth(true);
-                textPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-                textPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-                markerLineMap.put(markerView, markerLine);
-                markerTextBoxMap.put(markerView, textBox);
-                markerTextPaneMap.put(markerView, textPane);
-                getChildren().addAll(markerView, markerLine, textPane);
-
-                markerView.applyCss();
-                markerLine.applyCss();
-                textPane.applyCss();
-                markerView.toFront();
-
-                markerView.setOpacity(0);
-                markerLine.setOpacity(0);
-                textPane.setOpacity(0);
-
-                KeyValue keyValueX = null;
-                KeyValue keyValueY = null;
-                final int outOfSightValue = 100;
-                Point2D point = calculateMarkerLocation(markerView)
-                        .subtract(markerView.prefWidth(-1) / 2, markerView.prefHeight(-1) / 2);
-
-                markerView.setLayoutX(point.getX());
-                markerView.setLayoutY(point.getY());
-                markerView.resize(markerView.prefWidth(-1), markerView.prefHeight(-1));
-
-                switch (marker.getHandleLocation().getVpos()) {
-                    case TOP:
-                        markerView.setLayoutY(-outOfSightValue);
-                        keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
-                        break;
-                    case BOTTOM:
-                        markerView.setLayoutY(getSkinnable().getHeight() + outOfSightValue);
-                        keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
-                        break;
-                    default:
-                        break;
-                }
-
-                switch (marker.getHandleLocation().getHpos()) {
-                    case LEFT:
-                        markerView.setLayoutX(-outOfSightValue);
-                        keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
-                        break;
-                    case RIGHT:
-                        markerView.setLayoutX(getSkinnable().getWidth() + outOfSightValue);
-                        keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
-                        break;
-                    default:
-                        break;
-                }
-
-                List<KeyValue> values = new ArrayList<>();
-                if (keyValueX != null) {
-                    values.add(keyValueX);
-                }
-                if (keyValueY != null) {
-                    values.add(keyValueY);
-                }
-
-                KeyFrame moveMarker = new KeyFrame(Duration.millis(250), values.toArray(new KeyValue[0]));
-                KeyFrame showMarker = new KeyFrame(Duration.millis(250), new KeyValue(markerView.opacityProperty(), 1));
-                markerTimeline.getKeyFrames().addAll(moveMarker, showMarker);
-            });
+        VBox textBox = new VBox();
+        textBox.getStyleClass().add("text-box");
+        if (marker.getLineDirection() == Direction.DOWN) {
+            textBox.getChildren().setAll(descriptionLabel, titleLabel);
+        } else {
+            textBox.getChildren().setAll(titleLabel, descriptionLabel);
         }
 
+        if (marker.getUrl() != null) {
+            try {
+                URL url = new URL(marker.getUrl());
+                FontIcon linkIcon = new FontIcon(MaterialDesign.MDI_OPEN_IN_NEW);
+                Label linkLabel = new Label();
+                linkLabel.setGraphic(linkIcon);
+                linkLabel.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+                linkLabel.getStyleClass().add("link-icon");
+                linkLabel.setCursor(Cursor.HAND);
+                linkLabel.setOnMouseClicked(evt -> {
+                    if (Desktop.isDesktopSupported()) {
+                        try {
+                            Desktop.getDesktop().browse(url.toURI());
+                        } catch (Exception ex) {
+                            LOGGER.log(Level.WARNING, "Unable to open help marker URL", ex);
+                        }
+                    }
+                });
+                textBox.getChildren().add(linkLabel);
+            } catch (MalformedURLException ex) {
+                LOGGER.log(Level.WARNING, "Unable to parse help marker URL", ex);
+            }
+        }
+
+        markerLine.getStyleClass().add("marker-line");
+        markerLine.setManaged(false);
+        ScrollPane textPane = new ScrollPane(textBox);
+        textPane.getStyleClass().add("text-scroll-pane");
+        textPane.setManaged(false);
+        textPane.setFitToWidth(true);
+        textPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        textPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        markerLineMap.put(markerView, markerLine);
+        markerTextBoxMap.put(markerView, textBox);
+        markerTextPaneMap.put(markerView, textPane);
+        getChildren().addAll(markerView, markerLine, textPane);
+
+        markerView.applyCss();
+        markerLine.applyCss();
+        textPane.applyCss();
+        markerView.toFront();
+
+        markerView.setOpacity(0);
+        markerLine.setOpacity(0);
+        textPane.setOpacity(0);
+
+        KeyValue keyValueX = null;
+        KeyValue keyValueY = null;
+        final int outOfSightValue = 100;
+        Point2D point = calculateMarkerLocation(markerView)
+                .subtract(markerView.prefWidth(-1) / 2, markerView.prefHeight(-1) / 2);
+
+        markerView.setLayoutX(point.getX());
+        markerView.setLayoutY(point.getY());
+        markerView.resize(markerView.prefWidth(-1), markerView.prefHeight(-1));
+
+        switch (marker.getHandleLocation().getVpos()) {
+            case TOP:
+                markerView.setLayoutY(-outOfSightValue);
+                keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
+                break;
+            case BOTTOM:
+                markerView.setLayoutY(getSkinnable().getHeight() + outOfSightValue);
+                keyValueY = new KeyValue(markerView.layoutYProperty(), point.getY());
+                break;
+            default:
+                break;
+        }
+
+        switch (marker.getHandleLocation().getHpos()) {
+            case LEFT:
+                markerView.setLayoutX(-outOfSightValue);
+                keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
+                break;
+            case RIGHT:
+                markerView.setLayoutX(getSkinnable().getWidth() + outOfSightValue);
+                keyValueX = new KeyValue(markerView.layoutXProperty(), point.getX());
+                break;
+            default:
+                break;
+        }
+
+        List<KeyValue> values = new ArrayList<>();
+        if (keyValueX != null) {
+            values.add(keyValueX);
+        }
+        if (keyValueY != null) {
+            values.add(keyValueY);
+        }
+
+        KeyFrame moveMarker = new KeyFrame(Duration.millis(250), values.toArray(new KeyValue[0]));
+        KeyFrame showMarker = new KeyFrame(Duration.millis(250), new KeyValue(markerView.opacityProperty(), 1));
+        markerTimeline.getKeyFrames().addAll(moveMarker, showMarker);
         return markerTimeline;
     }
 
-    private void animateLines(HelpContext context) {
+    private void animateLines() {
         SequentialTransition sequentialTransition = new SequentialTransition();
 
         for (MarkerView markerView : markerLineMap.keySet()) {

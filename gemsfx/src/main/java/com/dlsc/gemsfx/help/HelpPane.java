@@ -4,8 +4,12 @@ import com.dlsc.gemsfx.skins.HelpPaneSkin;
 import com.dlsc.gemsfx.util.AccessibilityUtil;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Pos;
@@ -18,16 +22,31 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
  * An overlay that displays a snapshot of a target node with explanatory markers.
- * The target and markers are supplied through a {@link HelpContext}.
+ * Call {@link #showHelp(Node)} with the node to snapshot. The pane discovers
+ * {@link HelpMarker} instances stored under {@link #HELP_CONTEXT_KEY} in the
+ * property maps of the target and its descendants.
+ *
+ * <pre>{@code
+ * field.getProperties().put(HelpPane.HELP_CONTEXT_KEY, HelpMarker.create()
+ *         .setTitle("Name")
+ *         .setDescription("Enter your name."));
+ * helpPane.showHelp(form);
+ * }</pre>
  */
 public class HelpPane extends Control {
 
-    private final ObjectProperty<HelpContext> context = new SimpleObjectProperty<>(this, "context");
+    /**
+     * The node property key used to associate a {@link HelpMarker} with a node.
+     */
+    public static final String HELP_CONTEXT_KEY = "help.context";
+
+    private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
+    private final BooleanProperty wrapped = new SimpleBooleanProperty(this, "wrapped");
+    private final ObjectProperty<Paint> wrapPaint = new SimpleObjectProperty<>(this, "wrapPaint", Color.WHITE);
     private final DoubleProperty offsetInPixels = new SimpleDoubleProperty(this, "offsetInPixels", 60);
     private FadeTransition fadeTransition;
 
@@ -39,19 +58,19 @@ public class HelpPane extends Control {
         AccessibilityUtil.setRole(this, AccessibleRole.PARENT);
         setVisible(false);
 
-        context.addListener(it -> Platform.runLater(() -> {
+        helpTarget.addListener(it -> Platform.runLater(() -> {
             if (fadeTransition != null) {
                 fadeTransition.stop();
             }
 
-            if (getContext() != null) {
+            if (getHelpTarget() != null) {
                 setVisible(true);
                 setOpacity(0);
             }
 
             fadeTransition = new FadeTransition(Duration.millis(150), this);
-            fadeTransition.setToValue(getContext() != null ? 1 : 0);
-            if (getContext() == null) {
+            fadeTransition.setToValue(getHelpTarget() != null ? 1 : 0);
+            if (getHelpTarget() == null) {
                 fadeTransition.setOnFinished(evt -> setVisible(false));
             }
             fadeTransition.play();
@@ -69,20 +88,76 @@ public class HelpPane extends Control {
     }
 
     /**
-     * The help context containing the target node and markers to display.
+     * The node whose snapshot and help markers are currently displayed.
      *
-     * @return the help context property
+     * @return the help target property
      */
-    public final ObjectProperty<HelpContext> contextProperty() {
-        return context;
+    public final ReadOnlyObjectProperty<Node> helpTargetProperty() {
+        return helpTarget.getReadOnlyProperty();
     }
 
-    public final HelpContext getContext() {
-        return context.get();
+    public final Node getHelpTarget() {
+        return helpTarget.get();
     }
 
-    public final void setContext(HelpContext context) {
-        this.context.set(context);
+    /**
+     * Shows help for a node and its descendants. Calling this again for the
+     * same node refreshes the snapshot and its markers. The node must be
+     * attached to a scene and laid out before it is shown. Call this method on
+     * the JavaFX application thread.
+     *
+     * @param node the node to snapshot
+     * @throws NullPointerException if {@code node} is null
+     */
+    public final void showHelp(Node node) {
+        Objects.requireNonNull(node, "node");
+        if (helpTarget.get() == node) {
+            helpTarget.set(null);
+        }
+        helpTarget.set(node);
+    }
+
+    /**
+     * Hides the help overlay.
+     */
+    public final void hideHelp() {
+        helpTarget.set(null);
+    }
+
+    /**
+     * Whether the snapshot is surrounded by a colored border. This setting is
+     * applied when {@link #showHelp(Node)} is called.
+     *
+     * @return the wrapped property
+     */
+    public final BooleanProperty wrappedProperty() {
+        return wrapped;
+    }
+
+    public final boolean isWrapped() {
+        return wrapped.get();
+    }
+
+    public final void setWrapped(boolean wrapped) {
+        this.wrapped.set(wrapped);
+    }
+
+    /**
+     * The paint used behind a wrapped snapshot. This setting is applied when
+     * {@link #showHelp(Node)} is called.
+     *
+     * @return the wrap paint property
+     */
+    public final ObjectProperty<Paint> wrapPaintProperty() {
+        return wrapPaint;
+    }
+
+    public final Paint getWrapPaint() {
+        return wrapPaint.get();
+    }
+
+    public final void setWrapPaint(Paint wrapPaint) {
+        this.wrapPaint.set(wrapPaint);
     }
 
     /**
@@ -130,7 +205,6 @@ public class HelpPane extends Control {
             LEFT
         }
 
-        private String selector;
         private Direction lineDirection = Direction.UP;
         private Side textLocation = Side.RIGHT;
         private Pos handleLocation = Pos.CENTER;
@@ -171,27 +245,6 @@ public class HelpPane extends Control {
          */
         public HelpMarker setUrl(String url) {
             this.url = url;
-            return this;
-        }
-
-        /**
-         * Returns the selector used to find the node annotated by this marker.
-         * The selector must include its prefix, such as {@code .style} or {@code #id}.
-         *
-         * @return the node selector
-         */
-        public String getSelector() {
-            return selector;
-        }
-
-        /**
-         * Sets the selector used to find the node annotated by this marker.
-         *
-         * @param selector a CSS selector, including its prefix
-         * @return this marker
-         */
-        public HelpMarker setSelector(String selector) {
-            this.selector = selector;
             return this;
         }
 
@@ -316,41 +369,4 @@ public class HelpPane extends Control {
         }
     }
 
-    /**
-     * Supplies the target node and markers displayed by a {@link HelpPane}.
-     */
-    public interface HelpContext {
-
-        /**
-         * Returns the node to snapshot and annotate.
-         *
-         * @return the target node
-         */
-        Node getHelpTargetNode();
-
-        /**
-         * Returns the markers to display.
-         *
-         * @return the help markers
-         */
-        List<HelpMarker> getHelpMarkers();
-
-        /**
-         * Determines whether the snapshot target is surrounded by a colored border.
-         *
-         * @return {@code true} to wrap the target
-         */
-        default boolean isWrapped() {
-            return false;
-        }
-
-        /**
-         * Returns the paint used behind a wrapped snapshot target.
-         *
-         * @return the wrap paint
-         */
-        default Paint getWrapPaint() {
-            return Color.WHITE;
-        }
-    }
 }
