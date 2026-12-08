@@ -11,6 +11,7 @@ import javafx.animation.ParallelTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.ObjectBinding;
 import javafx.css.PseudoClass;
@@ -34,6 +35,7 @@ import javafx.scene.effect.Reflection;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -58,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -69,6 +72,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     private static final Logger LOGGER = Logger.getLogger(HelpPaneSkin.class.getName());
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
     private static final PseudoClass ALIGNED_DESCRIPTION = PseudoClass.getPseudoClass("aligned-description");
+    private static final PseudoClass CLICKABLE = PseudoClass.getPseudoClass("clickable");
     private static final int MAX_PAGE_DOTS = 7;
     private static final double PAGE_DOT_WIDTH = 24;
     private static final double PAGE_BOTTOM_GAP = 10;
@@ -263,6 +267,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
         MarkerView markerView = new MarkerView(marker, targetBounds,
                 node.localToScene(node.getLayoutBounds()), wrapped);
+        markerView.installInteraction(getSkinnable(), node);
         Path markerLine = new Path();
         markerLine.setFill(null);
 
@@ -640,6 +645,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         private final Bounds targetBounds;
         private final Bounds nodeBounds;
         private final boolean wrapped;
+        private InvalidationListener callbackListener;
 
         MarkerView(HelpMarker marker, Bounds targetBounds, Bounds nodeBounds, boolean wrapped) {
             this.marker = marker;
@@ -647,6 +653,18 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             this.nodeBounds = nodeBounds;
             this.wrapped = wrapped;
             getStyleClass().add("marker-view");
+        }
+
+        void installInteraction(HelpPane pane, Node node) {
+            callbackListener = observable -> pseudoClassStateChanged(CLICKABLE, pane.getOnMarkerClicked() != null);
+            pane.onMarkerClickedProperty().addListener(new WeakInvalidationListener(callbackListener));
+            callbackListener.invalidated(pane.onMarkerClickedProperty());
+            setOnMouseClicked(event -> {
+                BiConsumer<Node, HelpMarker> callback = pane.getOnMarkerClicked();
+                if (event.getButton() == MouseButton.PRIMARY && callback != null) {
+                    callback.accept(node, marker);
+                }
+            });
         }
 
         HelpMarker getMarker() {

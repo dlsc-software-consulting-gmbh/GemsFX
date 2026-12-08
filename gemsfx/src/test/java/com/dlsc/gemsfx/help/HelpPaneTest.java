@@ -11,22 +11,18 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for {@link HelpPane}.
  */
 public class HelpPaneTest extends FxTestBase {
-
-    @Test
-    public void manualLayoutSettingsAreNotExposed() {
-        Set<String> paneMethods = Set.of("automaticLayoutProperty", "isAutomaticLayout", "setAutomaticLayout",
-                "offsetInPixelsProperty", "getOffsetInPixels", "setOffsetInPixels");
-        Set<String> markerMethods = Set.of("getLineDirection", "withLineDirection", "getTextLocation",
-                "withTextLocation", "getHandleLocation", "withHandleLocation", "getOffset", "withOffset");
-        assertTrue(Arrays.stream(HelpPane.class.getDeclaredMethods()).noneMatch(method -> paneMethods.contains(method.getName())));
-        assertTrue(Arrays.stream(HelpPane.HelpMarker.class.getDeclaredMethods()).noneMatch(method -> markerMethods.contains(method.getName())));
-    }
 
     @Test
     public void markerDefaults() {

@@ -21,6 +21,7 @@ import javafx.scene.paint.Paint;
 import javafx.util.Duration;
 
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 /**
  * An overlay that displays a snapshot of a target node with explanatory markers.
@@ -47,6 +48,8 @@ public class HelpPane extends Control {
     private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
     private final BooleanProperty wrapped = new SimpleBooleanProperty(this, "wrapped");
     private final ObjectProperty<Paint> wrapPaint = new SimpleObjectProperty<>(this, "wrapPaint", Color.WHITE);
+    private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked =
+            new SimpleObjectProperty<>(this, "onMarkerClicked");
     private FadeTransition fadeTransition;
 
     /**
@@ -121,6 +124,25 @@ public class HelpPane extends Control {
      */
     public final void hideHelp() {
         helpTarget.set(null);
+    }
+
+    /**
+     * The optional callback invoked when a marker is clicked with the primary
+     * mouse button. It receives the original live node followed by its marker.
+     * The callback may hide the help pane and highlight the node as needed.
+     *
+     * @return the marker click callback property
+     */
+    public final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClickedProperty() {
+        return onMarkerClicked;
+    }
+
+    public final BiConsumer<Node, HelpMarker> getOnMarkerClicked() {
+        return onMarkerClicked.get();
+    }
+
+    public final void setOnMarkerClicked(BiConsumer<Node, HelpMarker> callback) {
+        onMarkerClicked.set(callback);
     }
 
     /**

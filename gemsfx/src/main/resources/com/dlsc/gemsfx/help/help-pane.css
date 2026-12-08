@@ -13,6 +13,14 @@
     -fx-background-radius: 1000;
 }
 
+.help-pane .marker-view:clickable {
+    -fx-cursor: hand;
+}
+
+.help-pane .marker-view:clickable:hover {
+    -fx-effect: dropshadow(gaussian, #ffd074, 12, 0.7, 0, 0);
+}
+
 .help-pane .marker-line {
     -fx-stroke: #e6912d;
     -fx-stroke-width: 3;

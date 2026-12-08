@@ -1,5 +1,6 @@
 package com.dlsc.gemsfx.demo;
 
+import com.dlsc.gemsfx.IntroductionOverlay;
 import com.dlsc.gemsfx.help.HelpPane;
 import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
 import javafx.geometry.Insets;
@@ -93,6 +94,13 @@ public class HelpPaneComplexApp extends GemApplication {
         VBox.setVgrow(client, Priority.ALWAYS);
 
         HelpPane helpPane = new HelpPane();
+        IntroductionOverlay introduction = new IntroductionOverlay();
+        helpPane.setOnMarkerClicked((node, marker) -> {
+            helpPane.hideHelp();
+            introduction.getSteps().setAll(new IntroductionOverlay.Step(
+                    marker.getTitle(), marker.getDescription(), () -> node));
+            introduction.start();
+        });
         Button showHelp = new Button("Show help");
         showHelp.setId("show-help");
         showHelp.setOnAction(event -> helpPane.showHelp(client));
@@ -100,7 +108,7 @@ public class HelpPaneComplexApp extends GemApplication {
         controls.setAlignment(Pos.CENTER_RIGHT);
         controls.setPadding(new Insets(10));
 
-        StackPane root = new StackPane(new VBox(controls, client), helpPane);
+        StackPane root = new StackPane(new VBox(controls, client), helpPane, introduction);
         stage.setTitle("Help Pane - Complex Editor");
         stage.setScene(new Scene(root, 1100, 700));
         stage.show();

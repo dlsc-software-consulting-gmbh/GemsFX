@@ -13,11 +13,14 @@ import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -37,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -78,6 +82,100 @@ public class HelpPaneSkinTest extends FxTestBase {
         assertEquals(2, skin.markerViewCount());
         assertEquals(Duration.millis(250), firstAnimation.getTotalDuration());
         assertEquals(Duration.millis(250), secondAnimation.getTotalDuration());
+    }
+
+    @Test
+    public void markerClicksReportTheirLiveNodeAndUpdateHoverAppearance() {
+        StackPane target = new StackPane();
+        Region first = new Region();
+        Region second = new Region();
+        target.getChildren().addAll(first, second);
+        HelpMarker marker = HelpMarker.create(first);
+        second.getProperties().put(HelpPane.HELP_CONTEXT_KEY, marker);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            List<HelpPaneSkin.MarkerView> views = skin.markerViews();
+            assertEquals(2, views.size());
+            views.forEach(view -> view.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), true));
+            views.forEach(Node::applyCss);
+            assertTrue(views.stream().noneMatch(view -> Cursor.HAND.equals(view.getCursor())));
+            assertTrue(views.stream().allMatch(view -> view.getEffect() == null));
+
+            AtomicInteger calls = new AtomicInteger();
+            pane.setOnMarkerClicked((node, clickedMarker) -> {
+                assertSame(first, node);
+                assertSame(marker, clickedMarker);
+                calls.incrementAndGet();
+            });
+            views.forEach(Node::applyCss);
+            assertTrue(views.stream().allMatch(view -> Cursor.HAND.equals(view.getCursor())));
+            assertTrue(views.stream().allMatch(view -> view.getEffect() != null));
+            views.get(0).pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), false);
+            views.get(0).applyCss();
+            assertTrue("The glow should only appear on hover", views.get(0).getEffect() == null);
+            click(views.get(0), MouseButton.PRIMARY);
+            click(views.get(0), MouseButton.SECONDARY);
+            assertEquals(1, calls.get());
+            assertSame(target, pane.getHelpTarget());
+
+            pane.setOnMarkerClicked((node, clickedMarker) -> {
+                assertSame(second, node);
+                assertSame(marker, clickedMarker);
+                calls.incrementAndGet();
+            });
+            click(views.get(1), MouseButton.PRIMARY);
+            assertEquals(2, calls.get());
+            pane.setOnMarkerClicked(null);
+            views.forEach(Node::applyCss);
+            assertTrue(views.stream().noneMatch(view -> Cursor.HAND.equals(view.getCursor())));
+            assertTrue(views.stream().allMatch(view -> view.getEffect() == null));
+            click(views.get(1), MouseButton.PRIMARY);
+            assertEquals(2, calls.get());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void callbackInstalledBeforeShowingHelpCanHideIt() {
+        StackPane target = new StackPane();
+        HelpMarker marker = HelpMarker.create(target);
+        HelpPane pane = invoke(HelpPane::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            AtomicInteger calls = new AtomicInteger();
+            pane.setOnMarkerClicked((node, clickedMarker) -> {
+                assertSame(target, node);
+                assertSame(marker, clickedMarker);
+                calls.incrementAndGet();
+                pane.hideHelp();
+            });
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            HelpPaneSkin.MarkerView view = skin.markerViews().get(0);
+            view.applyCss();
+            assertEquals(Cursor.HAND, view.getCursor());
+            click(view, MouseButton.PRIMARY);
+            assertEquals(1, calls.get());
+            assertTrue(pane.getHelpTarget() == null);
+        });
+    }
+
+    private static void click(Node node, MouseButton button) {
+        node.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1, button, 1,
+                false, false, false, false, false, false, false, false, false, false, null));
     }
 
     @Test
@@ -948,6 +1046,11 @@ public class HelpPaneSkinTest extends FxTestBase {
             return (int) getChildren().stream()
                     .filter(node -> node.getStyleClass().contains("marker-view"))
                     .count();
+        }
+
+        List<MarkerView> markerViews() {
+            return getChildren().stream().filter(MarkerView.class::isInstance)
+                    .map(MarkerView.class::cast).collect(Collectors.toList());
         }
 
         int markerCountFor(HelpMarker marker) {

@@ -1,5 +1,6 @@
 package com.dlsc.gemsfx.demo;
 
+import com.dlsc.gemsfx.IntroductionOverlay;
 import com.dlsc.gemsfx.help.HelpPane;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -16,6 +17,8 @@ import javafx.scene.control.ToolBar;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
@@ -180,6 +183,120 @@ class HelpPaneComplexAppTest {
             }
         });
         finished.get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void clickingMarkerHighlightsLiveEditorControl() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new HelpPaneComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                ToolBar toolbar = (ToolBar) root.lookup("#editor-toolbar");
+                Node target = toolbar.getItems().get(0);
+                HelpPane.HelpMarker marker = (HelpPane.HelpMarker) target.getProperties().get(HelpPane.HELP_CONTEXT_KEY);
+                ((Button) root.lookup("#show-help")).fire();
+                HelpPane pane = (HelpPane) root.lookup(".help-pane");
+                Timeline waitForMarkers = new Timeline();
+                waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
+                    if (pane.lookupAll(".marker-view").size() != 22) {
+                        return;
+                    }
+                    waitForMarkers.stop();
+                    try {
+                        pane.requestLayout();
+                        pane.layout();
+                        Node markerView = markerViewForTitle(pane, marker.getTitle());
+                        markerView.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1,
+                                MouseButton.PRIMARY, 1, false, false, false, false,
+                                false, false, false, false, false, false, null));
+                        IntroductionOverlay overlay = (IntroductionOverlay) root.lookup(".introduction-overlay");
+                        assertNotNull(overlay);
+                        assertTrue(overlay.isVisible());
+                        assertNull(pane.getHelpTarget());
+                        root.applyCss();
+                        root.layout();
+                        overlay.layout();
+                        assertEquals(marker.getTitle(), ((Label) overlay.lookup(".introduction-title")).getText());
+                        assertEquals(marker.getDescription(), ((Label) overlay.lookup(".introduction-description")).getText());
+                        Node highlight = overlay.lookup(".introduction-highlight");
+                        assertTrue(highlight.isVisible());
+                        Bounds highlightBounds = highlight.localToScene(highlight.getBoundsInLocal());
+                        Bounds targetBounds = target.localToScene(target.getBoundsInLocal());
+                        assertEquals(targetBounds.getMinX() - 3, highlightBounds.getMinX(), 1);
+                        assertEquals(targetBounds.getMinY() - 3, highlightBounds.getMinY(), 1);
+                        assertEquals(targetBounds.getMaxX() + 3, highlightBounds.getMaxX(), 1);
+                        assertEquals(targetBounds.getMaxY() + 3, highlightBounds.getMaxY(), 1);
+                        Timeline waitForFade = new Timeline();
+                        waitForFade.getKeyFrames().add(new KeyFrame(Duration.millis(50), fadeEvent -> {
+                            if (pane.isVisible()) {
+                                return;
+                            }
+                            waitForFade.stop();
+                            try {
+                                assertTrue(overlay.isVisible());
+                                ((Button) overlay.lookup("#introduction-next")).fire();
+                                assertFalse(overlay.isVisible());
+                                ((Button) root.lookup("#show-help")).fire();
+                                assertSame(root.lookup("#editor-client"), pane.getHelpTarget());
+                                finished.complete(null);
+                            } catch (Throwable ex) {
+                                finished.completeExceptionally(ex);
+                            } finally {
+                                pane.hideHelp();
+                                stage.hide();
+                            }
+                        }));
+                        waitForFade.setCycleCount(100);
+                        waitForFade.setOnFinished(fadeEvent -> {
+                            finished.completeExceptionally(new AssertionError("Help overlay did not fade out"));
+                            stage.hide();
+                        });
+                        waitForFade.play();
+                    } catch (Throwable ex) {
+                        finished.completeExceptionally(ex);
+                        pane.hideHelp();
+                        stage.hide();
+                    }
+                }));
+                waitForMarkers.setCycleCount(400);
+                waitForMarkers.setOnFinished(event -> {
+                    finished.completeExceptionally(new AssertionError("Help markers did not appear"));
+                    stage.hide();
+                });
+                waitForMarkers.play();
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
+    }
+
+    private static Node markerViewForTitle(HelpPane pane, String titleText) {
+        ScrollPane textPane = pane.lookupAll(".text-scroll-pane").stream()
+                .filter(Node::isVisible)
+                .map(ScrollPane.class::cast)
+                .filter(scroll -> titleText.equals(((Label) ((VBox) scroll.getContent()).getChildren().get(0)).getText()))
+                .findFirst().orElseThrow();
+        textPane.layout();
+        VBox box = (VBox) textPane.getContent();
+        box.layout();
+        Bounds title = box.getChildren().get(0).localToScene(box.getChildren().get(0).getLayoutBounds());
+        Path path = pane.lookupAll(".marker-line").stream().filter(Node::isVisible).map(Path.class::cast)
+                .filter(line -> {
+                    LineTo end = (LineTo) line.getElements().get(line.getElements().size() - 1);
+                    return touches(title, line.localToScene(end.getX(), end.getY()));
+                }).findFirst().orElseThrow();
+        MoveTo start = (MoveTo) path.getElements().get(0);
+        Point2D point = path.localToScene(start.getX(), start.getY());
+        return pane.lookupAll(".marker-view").stream().filter(Node::isVisible)
+                .filter(view -> {
+                    Bounds bounds = view.localToScene(view.getLayoutBounds());
+                    return Math.abs(bounds.getCenterX() - point.getX()) < 2
+                            && Math.abs(bounds.getCenterY() - point.getY()) < 2;
+                }).findFirst().orElseThrow();
     }
 
     private static boolean assertNoExcessiveDetours(HelpPane pane) {
