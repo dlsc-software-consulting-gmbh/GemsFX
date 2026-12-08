@@ -102,9 +102,9 @@ public class ResourceBundleManager {
          */
         GRID_TABLE_VIEW("grid-table-view"),
         /**
-         * Bundle type for help pane resources.
+         * Bundle type for context help view resources.
          */
-        HELP_PANE("help-pane"),
+        CONTEXT_HELP_VIEW("context-help-view"),
         /**
          * Bundle type for info center view resources.
          */

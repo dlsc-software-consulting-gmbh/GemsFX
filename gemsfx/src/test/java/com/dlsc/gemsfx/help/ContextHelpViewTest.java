@@ -20,13 +20,13 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Unit tests for {@link HelpPane}.
+ * Unit tests for {@link ContextHelpView}.
  */
-public class HelpPaneTest extends FxTestBase {
+public class ContextHelpViewTest extends FxTestBase {
 
     @Test
     public void markerDefaults() {
-        HelpPane.HelpMarker marker = new HelpPane.HelpMarker();
+        ContextHelpView.HelpMarker marker = new ContextHelpView.HelpMarker();
 
         assertEquals("Title", marker.getTitle());
         assertEquals("", marker.getDescription());
@@ -35,7 +35,7 @@ public class HelpPaneTest extends FxTestBase {
 
     @Test
     public void markerFluentSetters() {
-        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(new StackPane());
+        ContextHelpView.HelpMarker marker = ContextHelpView.HelpMarker.create(new StackPane());
 
         assertSame(marker, marker.withTitle("Name"));
         assertSame(marker, marker.withDescription("Enter a name"));
@@ -48,7 +48,7 @@ public class HelpPaneTest extends FxTestBase {
 
     @Test
     public void markerTextAndUrlCanBeObservedAndBound() {
-        HelpPane.HelpMarker marker = new HelpPane.HelpMarker();
+        ContextHelpView.HelpMarker marker = new ContextHelpView.HelpMarker();
         StringProperty title = new SimpleStringProperty("First");
         StringProperty description = new SimpleStringProperty("Details");
         StringProperty url = new SimpleStringProperty("https://example.com");
@@ -67,21 +67,21 @@ public class HelpPaneTest extends FxTestBase {
     @Test
     public void createAttachesMarkerToNodeAndReplacesExistingMarker() {
         StackPane target = new StackPane();
-        HelpPane.HelpMarker previous = new HelpPane.HelpMarker();
-        target.getProperties().put(HelpPane.HELP_CONTEXT_KEY, previous);
+        ContextHelpView.HelpMarker previous = new ContextHelpView.HelpMarker();
+        target.getProperties().put(ContextHelpView.HELP_CONTEXT_KEY, previous);
 
-        HelpPane.HelpMarker marker = HelpPane.HelpMarker.create(target).withTitle("Name");
+        ContextHelpView.HelpMarker marker = ContextHelpView.HelpMarker.create(target).withTitle("Name");
 
         assertNotSame(previous, marker);
         assertSame(marker, target.getProperties().get("help.context"));
-        assertEquals("Name", ((HelpPane.HelpMarker) target.getProperties().get("help.context")).getTitle());
+        assertEquals("Name", ((ContextHelpView.HelpMarker) target.getProperties().get("help.context")).getTitle());
     }
 
     @Test
     public void controlDefaultsAndStylesheet() {
-        HelpPane pane = layout(invoke(HelpPane::new));
+        ContextHelpView pane = layout(invoke(ContextHelpView::new));
 
-        assertTrue(pane.getStyleClass().contains("help-pane"));
+        assertTrue(pane.getStyleClass().contains("context-help-view"));
         assertNotNull(pane.getUserAgentStylesheet());
         assertNotNull(pane.getSkin());
         assertNull(pane.getHelpTarget());
@@ -92,7 +92,7 @@ public class HelpPaneTest extends FxTestBase {
 
     @Test
     public void showAndHideHelpUpdateTarget() {
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         StackPane target = new StackPane();
         runFx(() -> pane.showHelp(target));
         assertSame(target, pane.getHelpTarget());

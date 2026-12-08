@@ -10,12 +10,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-final class HelpLineRouter {
+final class ContextHelpLineRouter {
 
     private static final double CLEARANCE = 8;
     private static final double MAX_DETOUR = 100;
 
-    private HelpLineRouter() {
+    private ContextHelpLineRouter() {
     }
 
     static List<Point2D> route(Point2D start, Bounds target, List<Bounds> obstacles,

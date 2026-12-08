@@ -11,11 +11,11 @@ import java.util.List;
 
 import static org.junit.Assert.*;
 
-public class HelpLineRouterTest {
+public class ContextHelpLineRouterTest {
 
     @Test
     public void prefersStraightOrthogonalLineWhenPossible() {
-        List<Point2D> route = HelpLineRouter.route(new Point2D(10, 40),
+        List<Point2D> route = ContextHelpLineRouter.route(new Point2D(10, 40),
                 new BoundingBox(190, 40, 40, 20), Collections.emptyList(), 300, 200, 2);
 
         assertNotNull(route);
@@ -29,7 +29,7 @@ public class HelpLineRouterTest {
         Bounds title = new BoundingBox(100, 100, 40, 20);
         for (Point2D start : new Point2D[]{new Point2D(120, 10), new Point2D(120, 190),
                 new Point2D(10, 110), new Point2D(290, 110)}) {
-            List<Point2D> route = HelpLineRouter.route(start, title, Collections.emptyList(), 300, 200, 2);
+            List<Point2D> route = ContextHelpLineRouter.route(start, title, Collections.emptyList(), 300, 200, 2);
             assertNotNull(route);
             Point2D end = route.get(route.size() - 1);
             Point2D previous = route.get(route.size() - 2);
@@ -43,7 +43,7 @@ public class HelpLineRouterTest {
 
     @Test
     public void usesOneBendWhenTargetsAreNotAligned() {
-        List<Point2D> route = HelpLineRouter.route(new Point2D(10, 10),
+        List<Point2D> route = ContextHelpLineRouter.route(new Point2D(10, 10),
                 new BoundingBox(190, 100, 40, 20), Collections.emptyList(), 300, 200, 2);
 
         assertNotNull(route);
@@ -54,7 +54,7 @@ public class HelpLineRouterTest {
     @Test
     public void routesAroundObstacleWithTwoBends() {
         Bounds obstacle = new BoundingBox(80, 20, 40, 60);
-        List<Point2D> route = HelpLineRouter.route(new Point2D(10, 50),
+        List<Point2D> route = ContextHelpLineRouter.route(new Point2D(10, 50),
                 new BoundingBox(190, 40, 40, 20), Collections.singletonList(obstacle), 300, 200, 2);
 
         assertNotNull(route);
@@ -71,7 +71,7 @@ public class HelpLineRouterTest {
     @Test
     public void returnsNoRouteWhenObstacleBlocksAllPaths() {
         Bounds obstacle = new BoundingBox(80, 0, 40, 200);
-        assertNull(HelpLineRouter.route(new Point2D(10, 50),
+        assertNull(ContextHelpLineRouter.route(new Point2D(10, 50),
                 new BoundingBox(190, 40, 40, 20), Collections.singletonList(obstacle), 300, 200, 2));
     }
 
@@ -79,7 +79,7 @@ public class HelpLineRouterTest {
     public void rejectsExtremeDetourAroundObstacle() {
         Bounds obstacle = new BoundingBox(180, 0, 20, 450);
         assertNull("An extreme detour should allow the layout to try another page",
-                HelpLineRouter.route(new Point2D(100, 100), new BoundingBox(300, 100, 40, 20),
+                ContextHelpLineRouter.route(new Point2D(100, 100), new BoundingBox(300, 100, 40, 20),
                         Collections.singletonList(obstacle), 600, 600, 2));
     }
 

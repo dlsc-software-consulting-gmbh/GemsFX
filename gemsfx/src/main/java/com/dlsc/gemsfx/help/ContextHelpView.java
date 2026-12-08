@@ -1,6 +1,6 @@
 package com.dlsc.gemsfx.help;
 
-import com.dlsc.gemsfx.skins.HelpPaneSkin;
+import com.dlsc.gemsfx.skins.ContextHelpViewSkin;
 import com.dlsc.gemsfx.util.AccessibilityUtil;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
@@ -35,10 +35,10 @@ import java.util.function.BiConsumer;
  * HelpMarker.create(field)
  *         .withTitle("Name")
  *         .withDescription("Enter your name.");
- * helpPane.showHelp(form);
+ * contextHelpView.showHelp(form);
  * }</pre>
  */
-public class HelpPane extends Control {
+public class ContextHelpView extends Control {
 
     /**
      * The node property key used to associate a {@link HelpMarker} with a node.
@@ -53,10 +53,10 @@ public class HelpPane extends Control {
     private FadeTransition fadeTransition;
 
     /**
-     * Constructs a new help pane.
+     * Constructs a new context help view.
      */
-    public HelpPane() {
-        getStyleClass().add("help-pane");
+    public ContextHelpView() {
+        getStyleClass().add("context-help-view");
         AccessibilityUtil.setRole(this, AccessibleRole.PARENT);
         setVisible(false);
 
@@ -81,12 +81,12 @@ public class HelpPane extends Control {
 
     @Override
     public String getUserAgentStylesheet() {
-        return Objects.requireNonNull(HelpPane.class.getResource("help-pane.css")).toExternalForm();
+        return Objects.requireNonNull(ContextHelpView.class.getResource("context-help-view.css")).toExternalForm();
     }
 
     @Override
     protected Skin<?> createDefaultSkin() {
-        return new HelpPaneSkin(this);
+        return new ContextHelpViewSkin(this);
     }
 
     /**
@@ -129,7 +129,7 @@ public class HelpPane extends Control {
     /**
      * The optional callback invoked when a marker is clicked with the primary
      * mouse button. It receives the original live node followed by its marker.
-     * The callback may hide the help pane and highlight the node as needed.
+     * The callback may hide the context help view and highlight the node as needed.
      *
      * @return the marker click callback property
      */
@@ -182,7 +182,7 @@ public class HelpPane extends Control {
     }
 
     /**
-     * Describes one annotated location in a help pane.
+     * Describes one annotated location in a context help view.
      */
     public static class HelpMarker {
 
@@ -198,7 +198,7 @@ public class HelpPane extends Control {
 
         /**
          * Creates a marker and associates it with the target node. An existing
-         * value under {@link HelpPane#HELP_CONTEXT_KEY} is replaced.
+         * value under {@link ContextHelpView#HELP_CONTEXT_KEY} is replaced.
          *
          * @param targetNode the node to annotate
          * @return a new marker

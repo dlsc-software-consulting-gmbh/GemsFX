@@ -1,8 +1,8 @@
 package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.FxTestBase;
-import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
+import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
 import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
 import javafx.animation.ParallelTransition;
@@ -49,12 +49,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-public class HelpPaneSkinTest extends FxTestBase {
+public class ContextHelpViewSkinTest extends FxTestBase {
 
     @Test
     public void wrappedSnapshotPaddingIsIncludedInMarkerLocation() {
         HelpMarker marker = new HelpMarker();
-        HelpPaneSkin.MarkerView markerView = new HelpPaneSkin.MarkerView(
+        ContextHelpViewSkin.MarkerView markerView = new ContextHelpViewSkin.MarkerView(
                 marker, new BoundingBox(10, 20, 100, 100), new BoundingBox(15, 27, 10, 10), true);
 
         assertEquals(30, markerView.getRelativeX(1), 0);
@@ -73,7 +73,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         target.getChildren().addAll(first, second);
         layout(target);
 
-        HelpPane control = invoke(HelpPane::new);
+        ContextHelpView control = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(control));
         HelpMarker marker = new HelpMarker();
         Timeline firstAnimation = (Timeline) invoke(() -> skin.createMarker(target, first, marker, false));
@@ -91,8 +91,8 @@ public class HelpPaneSkinTest extends FxTestBase {
         Region second = new Region();
         target.getChildren().addAll(first, second);
         HelpMarker marker = HelpMarker.create(first);
-        second.getProperties().put(HelpPane.HELP_CONTEXT_KEY, marker);
-        HelpPane pane = invoke(HelpPane::new);
+        second.getProperties().put(ContextHelpView.HELP_CONTEXT_KEY, marker);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -102,7 +102,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             Timeline animation = (Timeline) skin.activeAnimation();
             animation.stop();
             animation.getOnFinished().handle(new ActionEvent());
-            List<HelpPaneSkin.MarkerView> views = skin.markerViews();
+            List<ContextHelpViewSkin.MarkerView> views = skin.markerViews();
             assertEquals(2, views.size());
             views.forEach(view -> view.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), true));
             views.forEach(Node::applyCss);
@@ -147,7 +147,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     public void callbackInstalledBeforeShowingHelpCanHideIt() {
         StackPane target = new StackPane();
         HelpMarker marker = HelpMarker.create(target);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -164,7 +164,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             Timeline animation = (Timeline) skin.activeAnimation();
             animation.stop();
             animation.getOnFinished().handle(new ActionEvent());
-            HelpPaneSkin.MarkerView view = skin.markerViews().get(0);
+            ContextHelpViewSkin.MarkerView view = skin.markerViews().get(0);
             view.applyCss();
             assertEquals(Cursor.HAND, view.getCursor());
             click(view, MouseButton.PRIMARY);
@@ -180,7 +180,7 @@ public class HelpPaneSkinTest extends FxTestBase {
 
     @Test
     public void changingContextStopsItsPreviousAnimation() {
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         StackPane target = new StackPane();
         target.setPrefSize(100, 100);
         StackPane root = new StackPane(target, pane);
@@ -202,7 +202,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         item.setId("target");
         item.setPrefSize(100, 40);
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         StackPane root = new StackPane(target, pane);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -236,7 +236,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         first.getProperties().put("help.context", marker);
         second.getProperties().put("help.context", "not a marker");
 
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -271,7 +271,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         Region item = new Region();
         HelpMarker.create(item).withTitle("Item");
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -296,7 +296,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     public void visibleMarkerUpdatesTextAndLinkAtRuntime() {
         StackPane target = new StackPane();
         HelpMarker marker = HelpMarker.create(target);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -345,7 +345,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     @Test
     public void wrappingOptionsAreAppliedToSnapshot() {
         StackPane target = new StackPane();
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -365,7 +365,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     public void markerPaddingMatchesSnapshotWhenWrappingChangesDuringAnimation() {
         StackPane target = new StackPane();
         HelpMarker marker = HelpMarker.create(target);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -385,7 +385,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     }
 
     @Test
-    public void descriptionNearLeftEdgeRemainsInsideHelpPane() {
+    public void descriptionNearLeftEdgeRemainsInsideContextHelpView() {
         StackPane target = new StackPane();
         Region item = new Region();
         item.setId("target");
@@ -394,7 +394,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         StackPane.setAlignment(item, Pos.TOP_LEFT);
         HelpMarker.create(item).withDescription("This is a longer description that wraps over several lines. "
                 + "Every line must remain visible, even when the description is quite long.");
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         StackPane root = new StackPane(target, pane);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -417,7 +417,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     }
 
     @Test
-    public void descriptionNearBottomRightRemainsInsideHelpPane() {
+    public void descriptionNearBottomRightRemainsInsideContextHelpView() {
         StackPane target = new StackPane();
         Region item = new Region();
         item.setId("target");
@@ -425,7 +425,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         target.getChildren().add(item);
         StackPane.setAlignment(item, Pos.BOTTOM_RIGHT);
         HelpMarker.create(item).withDescription("A description that should stay visible near the lower right edge.");
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -445,14 +445,14 @@ public class HelpPaneSkinTest extends FxTestBase {
     }
 
     @Test
-    public void longDescriptionCanBeScrolledWithinHelpPane() {
+    public void longDescriptionCanBeScrolledWithinContextHelpView() {
         StackPane target = new StackPane();
         Region item = new Region();
         item.setId("target");
         item.setPrefSize(40, 40);
         target.getChildren().add(item);
         HelpMarker.create(item).withDescription("A long description wraps across multiple lines. ".repeat(100));
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         StackPane root = new StackPane(target, pane);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -491,7 +491,7 @@ public class HelpPaneSkinTest extends FxTestBase {
                     .withDescription("Description for this marker.");
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -521,7 +521,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         item.setMaxSize(30, 30);
         HelpMarker.create(item).withTitle("Help");
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -552,7 +552,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         HelpMarker.create(item).withTitle("Top control")
                 .withDescription("Information about this control.");
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -583,7 +583,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             item.resizeRelocate(position[0], position[1], 30, 30);
             HelpMarker.create(item).withTitle("Control").withDescription("Short description.");
             target.getChildren().add(item);
-            HelpPane pane = invoke(HelpPane::new);
+            ContextHelpView pane = invoke(ContextHelpView::new);
             TestableSkin skin = invoke(() -> new TestableSkin(pane));
             runFx(() -> pane.setSkin(skin));
             layout(new StackPane(target, pane));
@@ -667,7 +667,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         HelpMarker marker = HelpMarker.create(item).withTitle("Name")
                 .withDescription("A longer description that wraps onto several lines.");
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -739,7 +739,7 @@ public class HelpPaneSkinTest extends FxTestBase {
         item.setMaxSize(30, 30);
         HelpMarker.create(item).withTitle("Help");
         target.getChildren().add(item);
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -775,7 +775,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             HelpMarker.create(item).withTitle("Marker " + i);
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -803,7 +803,7 @@ public class HelpPaneSkinTest extends FxTestBase {
                     .withDescription("Long help text. ".repeat(100));
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -877,7 +877,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             HelpMarker.create(item).withTitle("Marker " + i);
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -896,8 +896,8 @@ public class HelpPaneSkinTest extends FxTestBase {
             assertNotNull("Next page should use an arrow icon", next.getGraphic());
             assertTrue(previous.getText() == null || previous.getText().isEmpty());
             assertTrue(next.getText() == null || next.getText().isEmpty());
-            assertEquals(BundleType.HELP_PANE.getString("accessible.text.previous-page"), previous.getAccessibleText());
-            assertEquals(BundleType.HELP_PANE.getString("accessible.text.next-page"), next.getAccessibleText());
+            assertEquals(BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.previous-page"), previous.getAccessibleText());
+            assertEquals(BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.next-page"), next.getAccessibleText());
             assertNotNull(previous.getTooltip());
             assertNotNull(next.getTooltip());
             assertTrue(previous.isDisabled());
@@ -905,7 +905,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             List<Button> dots = skin.pageDots();
             assertEquals("Many pages should use a bounded dot window", 7, dots.size());
             assertTrue(dots.get(0).getPseudoClassStates().contains(PseudoClass.getPseudoClass("selected")));
-            assertEquals(MessageFormat.format(BundleType.HELP_PANE.getString("accessible.text.page"), 6, 12),
+            assertEquals(MessageFormat.format(BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.page"), 6, 12),
                     dots.get(5).getAccessibleText());
             dots.get(5).fire();
             pane.layout();
@@ -914,7 +914,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             assertEquals(7, dots.size());
             assertEquals(1, dots.stream().filter(dot -> dot.getPseudoClassStates()
                     .contains(PseudoClass.getPseudoClass("selected"))).count());
-            assertEquals(MessageFormat.format(BundleType.HELP_PANE.getString("accessible.text.current-page"), 6, 12),
+            assertEquals(MessageFormat.format(BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.current-page"), 6, 12),
                     dots.get(3).getAccessibleText());
             pane.requestLayout();
             pane.layout();
@@ -947,7 +947,7 @@ public class HelpPaneSkinTest extends FxTestBase {
     public void pageControlsAreHiddenForOnePage() {
         StackPane target = new StackPane();
         HelpMarker.create(target).withTitle("Only marker");
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -968,7 +968,7 @@ public class HelpPaneSkinTest extends FxTestBase {
             HelpMarker.create(item).withTitle("Marker " + i);
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -1011,7 +1011,7 @@ public class HelpPaneSkinTest extends FxTestBase {
                     .withDescription("Long help text. ".repeat(100)));
             target.getChildren().add(item);
         }
-        HelpPane pane = invoke(HelpPane::new);
+        ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
@@ -1036,9 +1036,9 @@ public class HelpPaneSkinTest extends FxTestBase {
         });
     }
 
-    private static class TestableSkin extends HelpPaneSkin {
+    private static class TestableSkin extends ContextHelpViewSkin {
 
-        TestableSkin(HelpPane control) {
+        TestableSkin(ContextHelpView control) {
             super(control);
         }
 

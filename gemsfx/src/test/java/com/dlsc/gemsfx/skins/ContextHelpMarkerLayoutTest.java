@@ -1,7 +1,7 @@
 package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.FxTestBase;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
+import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
@@ -14,21 +14,21 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-public class HelpMarkerLayoutTest extends FxTestBase {
+public class ContextHelpMarkerLayoutTest extends FxTestBase {
 
     @Test
     public void annotationsUseTheNearestEdgeInSpatialOrder() {
         runFx(() -> {
-            HelpMarkerLayout.Item topLeft = item(300, 130);
-            HelpMarkerLayout.Item topRight = item(600, 130);
-            HelpMarkerLayout.Item left = item(170, 300);
-            HelpMarkerLayout.Item right = item(830, 300);
-            HelpMarkerLayout.Item bottom = item(500, 470);
+            ContextHelpMarkerLayout.Item topLeft = item(300, 130);
+            ContextHelpMarkerLayout.Item topRight = item(600, 130);
+            ContextHelpMarkerLayout.Item left = item(170, 300);
+            ContextHelpMarkerLayout.Item right = item(830, 300);
+            ContextHelpMarkerLayout.Item bottom = item(500, 470);
             Bounds image = new BoundingBox(160, 120, 680, 360);
-            List<List<HelpMarkerLayout.Placement>> pages = HelpMarkerLayout.layout(
+            List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(
                     Arrays.asList(topRight, right, bottom, left, topLeft), 1000, 600, image);
             assertEquals(1, pages.size());
-            List<HelpMarkerLayout.Placement> page = pages.get(0);
+            List<ContextHelpMarkerLayout.Placement> page = pages.get(0);
             assertTrue("Top annotations must follow their targets from left to right",
                     indexOf(page, topLeft) < indexOf(page, topRight));
             assertTrue("Annotations on the same edge must not reverse their targets",
@@ -44,9 +44,9 @@ public class HelpMarkerLayoutTest extends FxTestBase {
     @Test
     public void spaciousLaneCanContainMoreThanFiveMarkers() {
         runFx(() -> {
-            List<HelpMarkerLayout.Item> items = Arrays.asList(item(220, 130), item(320, 130), item(420, 130),
+            List<ContextHelpMarkerLayout.Item> items = Arrays.asList(item(220, 130), item(320, 130), item(420, 130),
                     item(520, 130), item(620, 130), item(720, 130), item(820, 130));
-            List<List<HelpMarkerLayout.Placement>> pages = HelpMarkerLayout.layout(items, 1000, 600,
+            List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(items, 1000, 600,
                     new BoundingBox(160, 120, 680, 360));
             assertEquals("Markers should only be paginated when space requires it", 1, pages.size());
             assertEquals(items.size(), pages.get(0).size());
@@ -58,18 +58,18 @@ public class HelpMarkerLayoutTest extends FxTestBase {
         });
     }
 
-    private static int indexOf(List<HelpMarkerLayout.Placement> page, HelpMarkerLayout.Item item) {
+    private static int indexOf(List<ContextHelpMarkerLayout.Placement> page, ContextHelpMarkerLayout.Item item) {
         return page.indexOf(placement(page, item));
     }
 
-    private static HelpMarkerLayout.Placement placement(List<HelpMarkerLayout.Placement> page, HelpMarkerLayout.Item item) {
+    private static ContextHelpMarkerLayout.Placement placement(List<ContextHelpMarkerLayout.Placement> page, ContextHelpMarkerLayout.Item item) {
         return page.stream().filter(p -> p.item == item).findFirst().get();
     }
 
     @Test
     public void linesAvoidOtherMarkerHandles() {
         runFx(() -> {
-            List<List<HelpMarkerLayout.Placement>> pages = HelpMarkerLayout.layout(
+            List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(
                     Arrays.asList(item(150, 100), item(90, 100)),
                     300, 200, new BoundingBox(60, 20, 180, 160));
             assertEquals("The existing route should be redirected rather than splitting the page", 1, pages.size());
@@ -87,13 +87,13 @@ public class HelpMarkerLayoutTest extends FxTestBase {
     @Test
     public void layoutsCanUseBentRoutes() {
         runFx(() -> {
-            List<HelpMarkerLayout.Item> items = Arrays.asList(item(149, 148), item(80, 93),
+            List<ContextHelpMarkerLayout.Item> items = Arrays.asList(item(149, 148), item(80, 93),
                     item(96, 55), item(187, 143), item(235, 93));
-            List<List<HelpMarkerLayout.Placement>> pages = HelpMarkerLayout.layout(
+            List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(
                     items, 260, 180, new BoundingBox(40, 30, 180, 120));
             boolean found = false;
-            for (List<HelpMarkerLayout.Placement> page : pages) {
-                for (HelpMarkerLayout.Placement placement : page) {
+            for (List<ContextHelpMarkerLayout.Placement> page : pages) {
+                for (ContextHelpMarkerLayout.Placement placement : page) {
                     found |= placement.route.size() > 2;
                     for (int i = 1; i < placement.route.size(); i++) {
                         Point2D a = placement.route.get(i - 1);
@@ -110,8 +110,8 @@ public class HelpMarkerLayoutTest extends FxTestBase {
     @Test
     public void fallbackRouteStillEndsAlongTitleEdge() {
         runFx(() -> {
-            HelpMarkerLayout.Item item = item(5, 5);
-            HelpMarkerLayout.Placement placement = HelpMarkerLayout.layout(
+            ContextHelpMarkerLayout.Item item = item(5, 5);
+            ContextHelpMarkerLayout.Placement placement = ContextHelpMarkerLayout.layout(
                     Arrays.asList(item), 10, 10, new BoundingBox(0, 0, 10, 10)).get(0).get(0);
             Point2D end = placement.route.get(placement.route.size() - 1);
             Point2D previous = placement.route.get(placement.route.size() - 2);
@@ -123,10 +123,10 @@ public class HelpMarkerLayoutTest extends FxTestBase {
         });
     }
 
-    private static HelpMarkerLayout.Item item(double x, double y) {
-        HelpPaneSkin.MarkerView view = new HelpPaneSkin.MarkerView(new HelpMarker(),
+    private static ContextHelpMarkerLayout.Item item(double x, double y) {
+        ContextHelpViewSkin.MarkerView view = new ContextHelpViewSkin.MarkerView(new HelpMarker(),
                 new BoundingBox(0, 0, 300, 200), new BoundingBox(x, y, 0, 0), false);
         view.setPrefSize(20, 20);
-        return new HelpMarkerLayout.Item(view, new Point2D(x, y), 70, 30);
+        return new ContextHelpMarkerLayout.Item(view, new Point2D(x, y), 70, 30);
     }
 }

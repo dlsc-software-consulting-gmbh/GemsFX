@@ -1,6 +1,6 @@
 package com.dlsc.gemsfx.demo;
 
-import com.dlsc.gemsfx.help.HelpPane;
+import com.dlsc.gemsfx.help.ContextHelpView;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class HelpPaneAppTest {
+public class ContextHelpViewAppTest {
 
     @BeforeAll
     static void startToolkit() throws InterruptedException {
@@ -34,28 +34,28 @@ public class HelpPaneAppTest {
         Platform.runLater(() -> {
             Stage stage = new Stage();
             try {
-                new HelpPaneApp().start(stage);
+                new ContextHelpViewApp().start(stage);
                 Parent root = stage.getScene().getRoot();
                 Button show = button(root, "Show help");
                 Button add = button(root, "Add help markers");
                 Button clear = button(root, "Clear help markers");
                 assertTrue(show.isDisabled());
-                assertFalse(root.lookup("#project-name").getProperties().containsKey(HelpPane.HELP_CONTEXT_KEY));
-                assertFalse(root.lookup("#save-changes").getProperties().containsKey(HelpPane.HELP_CONTEXT_KEY));
+                assertFalse(root.lookup("#project-name").getProperties().containsKey(ContextHelpView.HELP_CONTEXT_KEY));
+                assertFalse(root.lookup("#save-changes").getProperties().containsKey(ContextHelpView.HELP_CONTEXT_KEY));
 
                 add.fire();
                 assertFalse(show.isDisabled());
-                HelpPane.HelpMarker projectMarker = assertInstanceOf(HelpPane.HelpMarker.class,
-                        root.lookup("#project-name").getProperties().get(HelpPane.HELP_CONTEXT_KEY));
-                HelpPane.HelpMarker saveMarker = assertInstanceOf(HelpPane.HelpMarker.class,
-                        root.lookup("#save-changes").getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                ContextHelpView.HelpMarker projectMarker = assertInstanceOf(ContextHelpView.HelpMarker.class,
+                        root.lookup("#project-name").getProperties().get(ContextHelpView.HELP_CONTEXT_KEY));
+                ContextHelpView.HelpMarker saveMarker = assertInstanceOf(ContextHelpView.HelpMarker.class,
+                        root.lookup("#save-changes").getProperties().get(ContextHelpView.HELP_CONTEXT_KEY));
                 assertNotNull(projectMarker.getUrl());
                 assertNull(saveMarker.getUrl());
 
                 clear.fire();
                 assertTrue(show.isDisabled());
-                assertFalse(root.lookup("#project-name").getProperties().containsKey(HelpPane.HELP_CONTEXT_KEY));
-                assertFalse(root.lookup("#save-changes").getProperties().containsKey(HelpPane.HELP_CONTEXT_KEY));
+                assertFalse(root.lookup("#project-name").getProperties().containsKey(ContextHelpView.HELP_CONTEXT_KEY));
+                assertFalse(root.lookup("#save-changes").getProperties().containsKey(ContextHelpView.HELP_CONTEXT_KEY));
                 add.fire();
                 assertFalse(show.isDisabled());
                 assertNull(root.lookup(".check-box"), "The demo should not expose manual layout");

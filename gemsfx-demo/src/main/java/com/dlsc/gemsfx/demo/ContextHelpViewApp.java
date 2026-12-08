@@ -1,8 +1,8 @@
 package com.dlsc.gemsfx.demo;
 
-import com.dlsc.gemsfx.help.HelpAvailable;
-import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
+import com.dlsc.gemsfx.help.ContextHelpAvailable;
+import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -16,11 +16,11 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 /**
- * Demonstrates the {@link HelpPane} overlay with markers on a small project settings form.
+ * Demonstrates the {@link ContextHelpView} overlay with markers on a small project settings form.
  */
-public class HelpPaneApp extends GemApplication {
+public class ContextHelpViewApp extends GemApplication {
 
-    private final HelpPane helpPane = new HelpPane();
+    private final ContextHelpView contextHelpView = new ContextHelpView();
 
     @Override
     public void start(Stage stage) {
@@ -63,13 +63,13 @@ public class HelpPaneApp extends GemApplication {
 
         Button clearMarkers = new Button("Clear help markers");
         clearMarkers.setOnAction(evt -> {
-            projectName.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
-            save.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+            projectName.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
+            save.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
         });
 
         Button showHelp = new Button("Show help");
-        showHelp.disableProperty().bind(HelpAvailable.helpAvailable(settings).not());
-        showHelp.setOnAction(evt -> helpPane.showHelp(settings));
+        showHelp.disableProperty().bind(ContextHelpAvailable.helpAvailable(settings).not());
+        showHelp.setOnAction(evt -> contextHelpView.showHelp(settings));
 
         HBox toolbar = new HBox(10, addMarkers, clearMarkers, showHelp);
         toolbar.setAlignment(Pos.TOP_RIGHT);
@@ -79,8 +79,8 @@ public class HelpPaneApp extends GemApplication {
         StackPane.setAlignment(toolbar, Pos.TOP_RIGHT);
         StackPane.setAlignment(settings, Pos.CENTER);
 
-        StackPane root = new StackPane(content, helpPane);
-        stage.setTitle("Help Pane");
+        StackPane root = new StackPane(content, contextHelpView);
+        stage.setTitle("Context Help View");
         stage.setScene(new Scene(root, 800, 500));
         stage.show();
     }

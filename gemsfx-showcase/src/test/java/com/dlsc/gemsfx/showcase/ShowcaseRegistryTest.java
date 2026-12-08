@@ -9,13 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ShowcaseRegistryTest {
 
     @Test
-    public void helpPaneIsRegisteredAsDemoOnly() {
-        ShowcaseEntry entry = ShowcaseRegistry.findByName("Help Pane");
+    public void contextHelpViewIsRegisteredAsDemoOnly() {
+        ShowcaseEntry entry = ShowcaseRegistry.findByName("Context Help View");
 
         assertNotNull(entry);
         assertNull(entry.manual());
         assertTrue(entry.hasDemo());
         assertNull(entry.openManual());
-        assertTrue(entry.loadDemoSource().contains("class HelpPaneApp"));
+        assertTrue(entry.loadDemoSource().contains("class ContextHelpViewApp"));
     }
 }

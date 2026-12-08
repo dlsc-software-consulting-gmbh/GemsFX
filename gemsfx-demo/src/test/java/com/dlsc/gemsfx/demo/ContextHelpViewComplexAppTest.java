@@ -1,7 +1,7 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.IntroductionOverlay;
-import com.dlsc.gemsfx.help.HelpPane;
+import com.dlsc.gemsfx.help.ContextHelpView;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -36,7 +36,7 @@ import java.util.Comparator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class HelpPaneComplexAppTest {
+class ContextHelpViewComplexAppTest {
 
     @BeforeAll
     static void startToolkit() throws InterruptedException {
@@ -56,14 +56,14 @@ class HelpPaneComplexAppTest {
         Platform.runLater(() -> {
             Stage stage = new Stage();
             try {
-                new HelpPaneComplexApp().start(stage);
+                new ContextHelpViewComplexApp().start(stage);
                 Parent root = stage.getScene().getRoot();
                 ToolBar toolbar = (ToolBar) root.lookup("#editor-toolbar");
                 assertEquals(10, toolbar.getItems().size());
                 int markersWithLinks = 0;
                 for (Node node : toolbar.getItems()) {
-                    HelpPane.HelpMarker marker = assertInstanceOf(HelpPane.HelpMarker.class,
-                            node.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                    ContextHelpView.HelpMarker marker = assertInstanceOf(ContextHelpView.HelpMarker.class,
+                            node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY));
                     if (marker.getUrl() != null) {
                         markersWithLinks++;
                     }
@@ -71,46 +71,46 @@ class HelpPaneComplexAppTest {
                 assertTrue(markersWithLinks > 0 && markersWithLinks < toolbar.getItems().size(),
                         "Only some toolbar markers should have example URLs");
                 TextArea editor = (TextArea) root.lookup("#editor-input");
-                assertInstanceOf(HelpPane.HelpMarker.class, editor.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                assertInstanceOf(ContextHelpView.HelpMarker.class, editor.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY));
                 ((Button) toolbar.getItems().get(0)).fire();
                 assertTrue(editor.getText().isEmpty());
                 for (String id : new String[]{"#left-actions", "#right-actions", "#bottom-actions"}) {
                     Pane group = (Pane) root.lookup(id);
                     assertFalse(group.getChildren().isEmpty());
                     for (Node node : group.getChildren()) {
-                        assertInstanceOf(HelpPane.HelpMarker.class, node.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                        assertInstanceOf(ContextHelpView.HelpMarker.class, node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY));
                     }
                 }
                 ((Button) root.lookup("#show-help")).fire();
-                HelpPane helpPane = (HelpPane) root.lookup(".help-pane");
-                assertSame(root.lookup("#editor-client"), helpPane.getHelpTarget());
+                ContextHelpView contextHelpView = (ContextHelpView) root.lookup(".context-help-view");
+                assertSame(root.lookup("#editor-client"), contextHelpView.getHelpTarget());
                 Timeline waitForMarkers = new Timeline();
                 waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
-                    if (helpPane.lookupAll(".marker-view").size() != 22) {
+                    if (contextHelpView.lookupAll(".marker-view").size() != 22) {
                         return;
                     }
                     waitForMarkers.stop();
                     try {
-                        helpPane.requestLayout();
-                        helpPane.layout();
-                        boolean linkSeen = assertVisibleLinesMeetTitles(helpPane);
-                        Button next = (Button) helpPane.lookup(".help-next-page");
+                        contextHelpView.requestLayout();
+                        contextHelpView.layout();
+                        boolean linkSeen = assertVisibleLinesMeetTitles(contextHelpView);
+                        Button next = (Button) contextHelpView.lookup(".help-next-page");
                         assertFalse(next.isDisabled());
                         next.fire();
-                        helpPane.layout();
-                        linkSeen |= assertVisibleLinesMeetTitles(helpPane);
-                        assertTopLaneFollowsTargets(helpPane);
+                        contextHelpView.layout();
+                        linkSeen |= assertVisibleLinesMeetTitles(contextHelpView);
+                        assertTopLaneFollowsTargets(contextHelpView);
                         while (!next.isDisabled()) {
                             next.fire();
-                            helpPane.layout();
-                            linkSeen |= assertVisibleLinesMeetTitles(helpPane);
+                            contextHelpView.layout();
+                            linkSeen |= assertVisibleLinesMeetTitles(contextHelpView);
                         }
                         assertTrue(linkSeen, "The Link marker must be checked");
                         finished.complete(null);
                     } catch (Throwable ex) {
                         finished.completeExceptionally(ex);
                     } finally {
-                        helpPane.hideHelp();
+                        contextHelpView.hideHelp();
                         stage.hide();
                     }
                 }));
@@ -134,10 +134,10 @@ class HelpPaneComplexAppTest {
         Platform.runLater(() -> {
             Stage stage = new Stage();
             try {
-                new HelpPaneComplexApp().start(stage);
+                new ContextHelpViewComplexApp().start(stage);
                 Parent root = stage.getScene().getRoot();
                 ((Button) root.lookup("#show-help")).fire();
-                HelpPane pane = (HelpPane) root.lookup(".help-pane");
+                ContextHelpView pane = (ContextHelpView) root.lookup(".context-help-view");
                 Timeline waitForMarkers = new Timeline();
                 waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
                     if (pane.lookupAll(".marker-view").size() != 22) {
@@ -191,13 +191,13 @@ class HelpPaneComplexAppTest {
         Platform.runLater(() -> {
             Stage stage = new Stage();
             try {
-                new HelpPaneComplexApp().start(stage);
+                new ContextHelpViewComplexApp().start(stage);
                 Parent root = stage.getScene().getRoot();
                 ToolBar toolbar = (ToolBar) root.lookup("#editor-toolbar");
                 Node target = toolbar.getItems().get(0);
-                HelpPane.HelpMarker marker = (HelpPane.HelpMarker) target.getProperties().get(HelpPane.HELP_CONTEXT_KEY);
+                ContextHelpView.HelpMarker marker = (ContextHelpView.HelpMarker) target.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY);
                 ((Button) root.lookup("#show-help")).fire();
-                HelpPane pane = (HelpPane) root.lookup(".help-pane");
+                ContextHelpView pane = (ContextHelpView) root.lookup(".context-help-view");
                 Timeline waitForMarkers = new Timeline();
                 waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
                     if (pane.lookupAll(".marker-view").size() != 22) {
@@ -274,7 +274,7 @@ class HelpPaneComplexAppTest {
         finished.get(30, TimeUnit.SECONDS);
     }
 
-    private static Node markerViewForTitle(HelpPane pane, String titleText) {
+    private static Node markerViewForTitle(ContextHelpView pane, String titleText) {
         ScrollPane textPane = pane.lookupAll(".text-scroll-pane").stream()
                 .filter(Node::isVisible)
                 .map(ScrollPane.class::cast)
@@ -299,7 +299,7 @@ class HelpPaneComplexAppTest {
                 }).findFirst().orElseThrow();
     }
 
-    private static boolean assertNoExcessiveDetours(HelpPane pane) {
+    private static boolean assertNoExcessiveDetours(ContextHelpView pane) {
         List<Label> titles = new ArrayList<>();
         for (Node node : pane.lookupAll(".text-scroll-pane")) {
             if (node.isVisible()) {
@@ -338,7 +338,7 @@ class HelpPaneComplexAppTest {
         return cutSeen;
     }
 
-    private static boolean assertVisibleLinesMeetTitles(HelpPane pane) {
+    private static boolean assertVisibleLinesMeetTitles(ContextHelpView pane) {
         List<Label> titles = new ArrayList<>();
         for (Node node : pane.lookupAll(".text-scroll-pane")) {
             if (node.isVisible()) {
@@ -397,7 +397,7 @@ class HelpPaneComplexAppTest {
                 || Math.abs(point.getX() - bounds.getMaxX()) <= epsilon);
     }
 
-    private static void assertTopLaneFollowsTargets(HelpPane pane) {
+    private static void assertTopLaneFollowsTargets(ContextHelpView pane) {
         ImageView image = pane.lookupAll("*").stream().filter(ImageView.class::isInstance)
                 .map(ImageView.class::cast).findFirst().orElseThrow();
         double imageTop = image.localToScene(image.getLayoutBounds()).getMinY();

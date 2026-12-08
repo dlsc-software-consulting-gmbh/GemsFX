@@ -12,7 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.TreeSet;
 
-final class HelpMarkerLayout {
+final class ContextHelpMarkerLayout {
 
     private static final double GAP = 8;
     private static final double STEP = 24;
@@ -103,7 +103,7 @@ final class HelpMarkerLayout {
                     lines.add(other.route);
                 }
             }
-            List<Point2D> route = HelpLineRouter.route(existing.item.anchor, titleBounds(existing.item, existing.bounds), obstacles,
+            List<Point2D> route = ContextHelpLineRouter.route(existing.item.anchor, titleBounds(existing.item, existing.bounds), obstacles,
                     lines, width, height, 2);
             if (route == null) {
                 return null;
@@ -165,7 +165,7 @@ final class HelpMarkerLayout {
                 }
                 List<Bounds> routeObstacles = new ArrayList<>(obstacles);
                 addAnnotationObstacles(routeObstacles, item, bounds);
-                List<Point2D> route = HelpLineRouter.route(item.anchor, titleBounds(item, bounds), routeObstacles,
+                List<Point2D> route = ContextHelpLineRouter.route(item.anchor, titleBounds(item, bounds), routeObstacles,
                         existingLines, width, height, maxBends);
                 if (route == null) {
                     continue;
@@ -360,7 +360,7 @@ final class HelpMarkerLayout {
     }
 
     static final class Item {
-        final HelpPaneSkin.MarkerView view;
+        final ContextHelpViewSkin.MarkerView view;
         final Point2D anchor;
         final double width;
         final double height;
@@ -368,11 +368,11 @@ final class HelpMarkerLayout {
         final double titleHeight;
         final double strokeInset;
 
-        Item(HelpPaneSkin.MarkerView view, Point2D anchor, double width, double height) {
+        Item(ContextHelpViewSkin.MarkerView view, Point2D anchor, double width, double height) {
             this(view, anchor, width, height, width, height, 0);
         }
 
-        Item(HelpPaneSkin.MarkerView view, Point2D anchor, double width, double height,
+        Item(ContextHelpViewSkin.MarkerView view, Point2D anchor, double width, double height,
              double titleWidth, double titleHeight, double strokeInset) {
             this.view = view;
             this.anchor = anchor;

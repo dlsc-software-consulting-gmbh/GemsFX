@@ -8,7 +8,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
-public class HelpAvailableTest {
+public class ContextHelpAvailableTest {
 
     @Test
     public void availabilityTracksMarkersOnRootAndDescendants() {
@@ -18,23 +18,23 @@ public class HelpAvailableTest {
         root.getChildren().add(child);
         child.getChildren().add(nested);
 
-        BooleanProperty available = HelpAvailable.helpAvailable(root);
-        assertSame(available, HelpAvailable.helpAvailable(root));
+        BooleanProperty available = ContextHelpAvailable.helpAvailable(root);
+        assertSame(available, ContextHelpAvailable.helpAvailable(root));
         assertFalse(available.get());
-        assertFalse(HelpAvailable.isHelpAvailable(root));
+        assertFalse(ContextHelpAvailable.isHelpAvailable(root));
 
-        nested.getProperties().put(HelpPane.HELP_CONTEXT_KEY, "not a marker");
+        nested.getProperties().put(ContextHelpView.HELP_CONTEXT_KEY, "not a marker");
         assertFalse(available.get());
-        HelpPane.HelpMarker.create(nested);
+        ContextHelpView.HelpMarker.create(nested);
         assertTrue(available.get());
-        assertTrue(HelpAvailable.isHelpAvailable(root));
+        assertTrue(ContextHelpAvailable.isHelpAvailable(root));
 
-        HelpPane.HelpMarker.create(root);
-        nested.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+        ContextHelpView.HelpMarker.create(root);
+        nested.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
         assertTrue(available.get());
-        root.getProperties().put(HelpPane.HELP_CONTEXT_KEY, "not a marker");
+        root.getProperties().put(ContextHelpView.HELP_CONTEXT_KEY, "not a marker");
         assertFalse(available.get());
-        assertFalse(HelpAvailable.isHelpAvailable(root));
+        assertFalse(ContextHelpAvailable.isHelpAvailable(root));
     }
 
     @Test
@@ -43,19 +43,19 @@ public class HelpAvailableTest {
         StackPane child = new StackPane();
         StackPane nested = new StackPane();
         child.getChildren().add(nested);
-        HelpPane.HelpMarker.create(nested);
-        BooleanProperty available = HelpAvailable.helpAvailable(root);
+        ContextHelpView.HelpMarker.create(nested);
+        BooleanProperty available = ContextHelpAvailable.helpAvailable(root);
 
         root.getChildren().add(child);
         assertTrue(available.get());
         root.getChildren().remove(child);
         assertFalse(available.get());
-        nested.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
-        HelpPane.HelpMarker.create(nested);
+        nested.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
+        ContextHelpView.HelpMarker.create(nested);
         assertFalse(available.get());
         root.getChildren().add(child);
         assertTrue(available.get());
-        nested.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+        nested.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
         assertFalse(available.get());
     }
 
@@ -64,10 +64,10 @@ public class HelpAvailableTest {
         StackPane root = new StackPane();
         Text first = new Text("first");
         Text second = new Text("second");
-        HelpPane.HelpMarker.create(first);
-        HelpPane.HelpMarker.create(second);
+        ContextHelpView.HelpMarker.create(first);
+        ContextHelpView.HelpMarker.create(second);
         root.getChildren().add(first);
-        BooleanProperty available = HelpAvailable.helpAvailable(root);
+        BooleanProperty available = ContextHelpAvailable.helpAvailable(root);
         BooleanProperty buttonVisible = new SimpleBooleanProperty();
         buttonVisible.bind(available);
         int[] changes = {0};
@@ -77,7 +77,7 @@ public class HelpAvailableTest {
         root.getChildren().setAll(second);
         assertTrue(buttonVisible.get());
         assertEquals(0, changes[0]);
-        second.getProperties().remove(HelpPane.HELP_CONTEXT_KEY);
+        second.getProperties().remove(ContextHelpView.HELP_CONTEXT_KEY);
         assertFalse(buttonVisible.get());
         assertEquals(1, changes[0]);
     }

@@ -1,8 +1,8 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.IntroductionOverlay;
-import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
+import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -23,7 +23,7 @@ import java.util.Locale;
 /**
  * Demonstrates help markers throughout a crowded editor interface.
  */
-public class HelpPaneComplexApp extends GemApplication {
+public class ContextHelpViewComplexApp extends GemApplication {
 
     private String savedText = "";
 
@@ -93,23 +93,23 @@ public class HelpPaneComplexApp extends GemApplication {
         client.setId("editor-client");
         VBox.setVgrow(client, Priority.ALWAYS);
 
-        HelpPane helpPane = new HelpPane();
+        ContextHelpView contextHelpView = new ContextHelpView();
         IntroductionOverlay introduction = new IntroductionOverlay();
-        helpPane.setOnMarkerClicked((node, marker) -> {
-            helpPane.hideHelp();
+        contextHelpView.setOnMarkerClicked((node, marker) -> {
+            contextHelpView.hideHelp();
             introduction.getSteps().setAll(new IntroductionOverlay.Step(
                     marker.getTitle(), marker.getDescription(), () -> node));
             introduction.start();
         });
         Button showHelp = new Button("Show help");
         showHelp.setId("show-help");
-        showHelp.setOnAction(event -> helpPane.showHelp(client));
+        showHelp.setOnAction(event -> contextHelpView.showHelp(client));
         HBox controls = new HBox(12, showHelp);
         controls.setAlignment(Pos.CENTER_RIGHT);
         controls.setPadding(new Insets(10));
 
-        StackPane root = new StackPane(new VBox(controls, client), helpPane, introduction);
-        stage.setTitle("Help Pane - Complex Editor");
+        StackPane root = new StackPane(new VBox(controls, client), contextHelpView, introduction);
+        stage.setTitle("Context Help View - Complex Editor");
         stage.setScene(new Scene(root, 1100, 700));
         stage.show();
     }

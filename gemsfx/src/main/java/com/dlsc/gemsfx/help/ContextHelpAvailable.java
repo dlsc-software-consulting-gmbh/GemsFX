@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /**
  * Provides an observable indication of whether a node or any of its
- * descendants has a {@link HelpPane.HelpMarker}. Changes to the node tree and
+ * descendants has a {@link ContextHelpView.HelpMarker}. Changes to the node tree and
  * its help markers are reflected automatically.
  *
  * <p>Observing a tree requires an initial traversal and listeners on its nodes.
@@ -22,17 +22,17 @@ import java.util.Objects;
  * {@link #isHelpAvailable(Node)} instead.
  *
  * <pre>{@code
- * showHelpButton.visibleProperty().bind(HelpAvailable.helpAvailable(form));
+ * showHelpButton.visibleProperty().bind(ContextHelpAvailable.helpAvailable(form));
  * }</pre>
  *
  * <p>As with the JavaFX scene graph, access and changes must occur on the
  * JavaFX application thread when the nodes are attached to a showing scene.
  */
-public final class HelpAvailable {
+public final class ContextHelpAvailable {
 
     private static final Object KEY = new Object();
 
-    private HelpAvailable() {
+    private ContextHelpAvailable() {
     }
 
     /**
@@ -47,7 +47,7 @@ public final class HelpAvailable {
         Objects.requireNonNull(node, "node");
         BooleanProperty property = (BooleanProperty) node.getProperties().get(KEY);
         if (property == null) {
-            property = new HelpAvailableProperty(node);
+            property = new ContextHelpAvailableProperty(node);
             node.getProperties().put(KEY, property);
         }
         return property;
@@ -62,7 +62,7 @@ public final class HelpAvailable {
      */
     public static boolean isHelpAvailable(Node node) {
         Objects.requireNonNull(node, "node");
-        if (node.hasProperties() && node.getProperties().get(HelpPane.HELP_CONTEXT_KEY) instanceof HelpPane.HelpMarker) {
+        if (node.hasProperties() && node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
             return true;
         }
         if (node instanceof Parent) {
@@ -75,15 +75,15 @@ public final class HelpAvailable {
         return false;
     }
 
-    private static final class HelpAvailableProperty extends SimpleBooleanProperty {
+    private static final class ContextHelpAvailableProperty extends SimpleBooleanProperty {
 
         private int markerCount;
         private final MapChangeListener<Object, Object> mapListener = change -> {
-            if (HelpPane.HELP_CONTEXT_KEY.equals(change.getKey())) {
-                if (change.wasRemoved() && change.getValueRemoved() instanceof HelpPane.HelpMarker) {
+            if (ContextHelpView.HELP_CONTEXT_KEY.equals(change.getKey())) {
+                if (change.wasRemoved() && change.getValueRemoved() instanceof ContextHelpView.HelpMarker) {
                     markerCount--;
                 }
-                if (change.wasAdded() && change.getValueAdded() instanceof HelpPane.HelpMarker) {
+                if (change.wasAdded() && change.getValueAdded() instanceof ContextHelpView.HelpMarker) {
                     markerCount++;
                 }
                 set(markerCount > 0);
@@ -103,7 +103,7 @@ public final class HelpAvailable {
         };
         private final WeakListChangeListener<Node> weakChildrenListener = new WeakListChangeListener<>(childrenListener);
 
-        private HelpAvailableProperty(Node node) {
+        private ContextHelpAvailableProperty(Node node) {
             super(node, "helpAvailable", false);
             observe(node);
             set(markerCount > 0);
@@ -111,7 +111,7 @@ public final class HelpAvailable {
 
         private void observe(Node node) {
             node.getProperties().addListener(weakMapListener);
-            if (node.getProperties().get(HelpPane.HELP_CONTEXT_KEY) instanceof HelpPane.HelpMarker) {
+            if (node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
                 markerCount++;
             }
             if (node instanceof Parent) {
@@ -125,7 +125,7 @@ public final class HelpAvailable {
 
         private void unobserve(Node node) {
             node.getProperties().removeListener(weakMapListener);
-            if (node.getProperties().get(HelpPane.HELP_CONTEXT_KEY) instanceof HelpPane.HelpMarker) {
+            if (node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
                 markerCount--;
             }
             if (node instanceof Parent) {

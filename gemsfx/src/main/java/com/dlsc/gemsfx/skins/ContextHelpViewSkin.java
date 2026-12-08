@@ -1,7 +1,7 @@
 package com.dlsc.gemsfx.skins;
 
-import com.dlsc.gemsfx.help.HelpPane;
-import com.dlsc.gemsfx.help.HelpPane.HelpMarker;
+import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
 import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -65,11 +65,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Skin implementation for {@link HelpPane}.
+ * Skin implementation for {@link ContextHelpView}.
  */
-public class HelpPaneSkin extends SkinBase<HelpPane> {
+public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
-    private static final Logger LOGGER = Logger.getLogger(HelpPaneSkin.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(ContextHelpViewSkin.class.getName());
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
     private static final PseudoClass ALIGNED_DESCRIPTION = PseudoClass.getPseudoClass("aligned-description");
     private static final PseudoClass CLICKABLE = PseudoClass.getPseudoClass("clickable");
@@ -106,11 +106,11 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
     private double imageHeight;
 
     /**
-     * Constructs a skin for the given help pane.
+     * Constructs a skin for the given context help view.
      *
-     * @param control the help pane
+     * @param control the context help view
      */
-    public HelpPaneSkin(HelpPane control) {
+    public ContextHelpViewSkin(ContextHelpView control) {
         super(control);
 
         imageView = new ImageView();
@@ -129,17 +129,17 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         previousPage = new Button();
         previousPage.getStyleClass().addAll("help-page-arrow", "help-previous-page");
         previousPage.setGraphic(new FontIcon(MaterialDesign.MDI_CHEVRON_LEFT));
-        String previousText = BundleType.HELP_PANE.getString("accessible.text.previous-page", "Previous page");
+        String previousText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.previous-page", "Previous page");
         previousPage.setAccessibleText(previousText);
         previousPage.setTooltip(new Tooltip(previousText));
         nextPage = new Button();
         nextPage.getStyleClass().addAll("help-page-arrow", "help-next-page");
         nextPage.setGraphic(new FontIcon(MaterialDesign.MDI_CHEVRON_RIGHT));
-        String nextText = BundleType.HELP_PANE.getString("accessible.text.next-page", "Next page");
+        String nextText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.next-page", "Next page");
         nextPage.setAccessibleText(nextText);
         nextPage.setTooltip(new Tooltip(nextText));
-        pageText = BundleType.HELP_PANE.getString("accessible.text.page", "Page {0} of {1}");
-        currentPageText = BundleType.HELP_PANE.getString("accessible.text.current-page", "Current page, {0} of {1}");
+        pageText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.page", "Page {0} of {1}");
+        currentPageText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.current-page", "Current page, {0} of {1}");
         pageDots = new HBox(2);
         pageDots.getStyleClass().add("help-page-dots");
         pageDots.setAlignment(Pos.CENTER);
@@ -249,7 +249,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
 
     private void addMarkers(Node target, Node node, boolean wrapped, ParallelTransition transition) {
         if (node.hasProperties()) {
-            Object value = node.getProperties().get(HelpPane.HELP_CONTEXT_KEY);
+            Object value = node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY);
             if (value instanceof HelpMarker) {
                 transition.getChildren().add(createMarker(target, node, (HelpMarker) value, wrapped));
             }
@@ -318,7 +318,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         });
         textBox.getChildren().add(linkLabel);
 
-        HelpPane control = getSkinnable();
+        ContextHelpView control = getSkinnable();
         titleLabel.textProperty().addListener(it -> control.requestLayout());
         descriptionLabel.textProperty().addListener(it -> control.requestLayout());
         linkLabel.visibleProperty().addListener(it -> control.requestLayout());
@@ -449,7 +449,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             return;
         }
         double layoutHeight = Math.max(1, height - 45 - PAGE_BOTTOM_GAP);
-        List<HelpMarkerLayout.Item> items = new ArrayList<>();
+        List<ContextHelpMarkerLayout.Item> items = new ArrayList<>();
         for (MarkerView view : markerLineMap.keySet()) {
             VBox textBox = markerTextBoxMap.get(view);
             double textWidth = Math.max(1, Math.min(textBox.prefWidth(-1), width * .4));
@@ -465,10 +465,10 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             }
             double titleWidth = Math.min(contentWidth, snapSizeX(title.prefWidth(-1)));
             double titleHeight = Math.min(textHeight, snapSizeY(title.prefHeight(titleWidth)));
-            items.add(new HelpMarkerLayout.Item(view, calculateMarkerLocation(view), textWidth, textHeight,
+            items.add(new ContextHelpMarkerLayout.Item(view, calculateMarkerLocation(view), textWidth, textHeight,
                     titleWidth, titleHeight, markerLineMap.get(view).getStrokeWidth() / 2));
         }
-        List<List<HelpMarkerLayout.Placement>> pages = HelpMarkerLayout.layout(items, width, layoutHeight,
+        List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(items, width, layoutHeight,
                 new BoundingBox(imageLocationX, imageLocationY, imageWidth, imageHeight));
         pageCount = pages.size();
         currentPage = Math.max(0, Math.min(currentPage, pageCount - 1));
@@ -489,7 +489,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         }
         Set<MarkerView> visibleMarkers = new HashSet<>();
         if (pageCount > 0) {
-            for (HelpMarkerLayout.Placement placement : pages.get(currentPage)) {
+            for (ContextHelpMarkerLayout.Placement placement : pages.get(currentPage)) {
                 visibleMarkers.add(placement.item.view);
             }
         }
@@ -509,10 +509,10 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         if (pageCount == 0) {
             return;
         }
-        for (HelpMarkerLayout.Placement placement : pages.get(currentPage)) {
+        for (ContextHelpMarkerLayout.Placement placement : pages.get(currentPage)) {
             MarkerView view = placement.item.view;
             VBox textBox = markerTextBoxMap.get(view);
-            boolean aligned = placement.lane != null && placement.lane != HelpMarkerLayout.Lane.TOP;
+            boolean aligned = placement.lane != null && placement.lane != ContextHelpMarkerLayout.Lane.TOP;
             if (textBox.getPseudoClassStates().contains(ALIGNED_DESCRIPTION) != aligned) {
                 textBox.pseudoClassStateChanged(ALIGNED_DESCRIPTION, aligned);
                 textBox.applyCss();
@@ -655,7 +655,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
             getStyleClass().add("marker-view");
         }
 
-        void installInteraction(HelpPane pane, Node node) {
+        void installInteraction(ContextHelpView pane, Node node) {
             callbackListener = observable -> pseudoClassStateChanged(CLICKABLE, pane.getOnMarkerClicked() != null);
             pane.onMarkerClickedProperty().addListener(new WeakInvalidationListener(callbackListener));
             callbackListener.invalidated(pane.onMarkerClickedProperty());
