@@ -17,7 +17,7 @@ final class HelpMarkerLayout {
     private static final double GAP = 8;
     private static final double STEP = 24;
 
-    private enum Lane {
+    enum Lane {
         TOP, LEFT, RIGHT, BOTTOM
     }
 

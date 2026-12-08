@@ -469,6 +469,10 @@ public class HelpPaneSkinTest extends FxTestBase {
                     skin.textPane().getBoundsInParent().getMaxY() <= skin.imageView().getLayoutY());
             assertLineTouchesTitle(skin);
             assertCornerStrokeAligned(skin);
+            VBox textBox = (VBox) skin.textPane().getContent();
+            Label description = label(textBox, "description");
+            assertTrue("Top-lane descriptions need clearance from the connector",
+                    description.getInsets().getLeft() >= skin.markerPath().getStrokeWidth());
             pane.hideHelp();
         });
     }
@@ -497,6 +501,31 @@ public class HelpPaneSkinTest extends FxTestBase {
                 pane.layout();
                 assertLineTouchesTitle(skin);
                 assertCornerStrokeAligned(skin);
+                VBox textBox = (VBox) skin.textPane().getContent();
+                Label title = label(textBox, "title");
+                Label description = label(textBox, "description");
+                double titleLeft = title.localToScene(title.getLayoutBounds()).getMinX();
+                double textLeft = description.localToScene(description.getLayoutBounds()).getMinX()
+                        + description.getInsets().getLeft();
+                assertEquals("Description text must align with the title background", titleLeft, textLeft, .1);
+                Bounds descriptionBounds = description.localToScene(description.getLayoutBounds());
+                double stroke = skin.markerPath().getStrokeWidth() / 2;
+                Rectangle2D textArea = new Rectangle2D.Double(textLeft - stroke,
+                        descriptionBounds.getMinY() + description.getInsets().getTop() - stroke,
+                        descriptionBounds.getWidth() - description.getInsets().getLeft()
+                                - description.getInsets().getRight() + 2 * stroke,
+                        descriptionBounds.getHeight() - description.getInsets().getTop()
+                                - description.getInsets().getBottom() + 2 * stroke);
+                Path path = skin.markerPath();
+                Point2D previous = path.localToScene(((MoveTo) path.getElements().get(0)).getX(),
+                        ((MoveTo) path.getElements().get(0)).getY());
+                for (int i = 1; i < path.getElements().size(); i++) {
+                    LineTo segment = (LineTo) path.getElements().get(i);
+                    Point2D next = path.localToScene(segment.getX(), segment.getY());
+                    assertFalse("The connector stroke must not overlap the description",
+                            textArea.intersectsLine(previous.getX(), previous.getY(), next.getX(), next.getY()));
+                    previous = next;
+                }
                 pane.hideHelp();
             });
         }

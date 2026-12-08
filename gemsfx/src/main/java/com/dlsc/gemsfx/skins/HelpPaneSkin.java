@@ -68,6 +68,7 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
 
     private static final Logger LOGGER = Logger.getLogger(HelpPaneSkin.class.getName());
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+    private static final PseudoClass ALIGNED_DESCRIPTION = PseudoClass.getPseudoClass("aligned-description");
     private static final int MAX_PAGE_DOTS = 7;
     private static final double PAGE_DOT_WIDTH = 24;
     private static final double PAGE_BOTTOM_GAP = 10;
@@ -505,6 +506,13 @@ public class HelpPaneSkin extends SkinBase<HelpPane> {
         }
         for (HelpMarkerLayout.Placement placement : pages.get(currentPage)) {
             MarkerView view = placement.item.view;
+            VBox textBox = markerTextBoxMap.get(view);
+            boolean aligned = placement.lane != null && placement.lane != HelpMarkerLayout.Lane.TOP;
+            if (textBox.getPseudoClassStates().contains(ALIGNED_DESCRIPTION) != aligned) {
+                textBox.pseudoClassStateChanged(ALIGNED_DESCRIPTION, aligned);
+                textBox.applyCss();
+                getSkinnable().requestLayout();
+            }
             Point2D anchor = placement.item.anchor;
             double markerWidth = view.prefWidth(-1);
             double markerHeight = view.prefHeight(-1);

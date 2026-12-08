@@ -99,6 +99,10 @@
     -fx-font-style: italic;
 }
 
+.help-pane .text-box:aligned-description .description {
+    -fx-padding: 4 6 4 0;
+}
+
 .help-pane .text-box .link-icon {
     -fx-padding: 0 6 0 6;
 }
