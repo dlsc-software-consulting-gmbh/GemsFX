@@ -125,6 +125,102 @@ class HelpPaneComplexAppTest {
         finished.get(30, TimeUnit.SECONDS);
     }
 
+    @Test
+    void resizingDoesNotProduceExcessiveMarkerDetours() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new HelpPaneComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                ((Button) root.lookup("#show-help")).fire();
+                HelpPane pane = (HelpPane) root.lookup(".help-pane");
+                Timeline waitForMarkers = new Timeline();
+                waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
+                    if (pane.lookupAll(".marker-view").size() != 22) {
+                        return;
+                    }
+                    waitForMarkers.stop();
+                    stage.setWidth(1350);
+                    stage.setHeight(1034);
+                    Timeline waitForResize = new Timeline(new KeyFrame(Duration.millis(300), resize -> {
+                        try {
+                            pane.requestLayout();
+                            pane.layout();
+                            Button next = (Button) pane.lookup(".help-next-page");
+                            boolean cutSeen = false;
+                            do {
+                                cutSeen |= assertNoExcessiveDetours(pane);
+                                if (next.isDisabled()) {
+                                    break;
+                                }
+                                next.fire();
+                                pane.layout();
+                            } while (true);
+                            assertTrue(cutSeen, "The resized Cut marker must be checked");
+                            finished.complete(null);
+                        } catch (Throwable ex) {
+                            finished.completeExceptionally(ex);
+                        } finally {
+                            pane.hideHelp();
+                            stage.hide();
+                        }
+                    }));
+                    waitForResize.play();
+                }));
+                waitForMarkers.setCycleCount(400);
+                waitForMarkers.setOnFinished(event -> {
+                    finished.completeExceptionally(new AssertionError("Help markers did not appear"));
+                    stage.hide();
+                });
+                waitForMarkers.play();
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
+    }
+
+    private static boolean assertNoExcessiveDetours(HelpPane pane) {
+        List<Label> titles = new ArrayList<>();
+        for (Node node : pane.lookupAll(".text-scroll-pane")) {
+            if (node.isVisible()) {
+                ScrollPane scrollPane = (ScrollPane) node;
+                scrollPane.layout();
+                VBox box = (VBox) scrollPane.getContent();
+                box.layout();
+                titles.add((Label) box.getChildren().get(0));
+            }
+        }
+        boolean cutSeen = false;
+        for (Node node : pane.lookupAll(".marker-line")) {
+            if (!node.isVisible()) {
+                continue;
+            }
+            Path path = (Path) node;
+            MoveTo move = (MoveTo) path.getElements().get(0);
+            Point2D start = path.localToScene(move.getX(), move.getY());
+            Point2D previous = start;
+            double length = 0;
+            for (int i = 1; i < path.getElements().size(); i++) {
+                LineTo segment = (LineTo) path.getElements().get(i);
+                Point2D point = path.localToScene(segment.getX(), segment.getY());
+                length += previous.distance(point);
+                previous = point;
+            }
+            Point2D end = previous;
+            Label title = titles.stream()
+                    .filter(label -> touches(label.localToScene(label.getLayoutBounds()), end))
+                    .findFirst().orElseThrow(() -> new AssertionError("No title for line ending at " + end));
+            double direct = Math.abs(start.getX() - end.getX()) + Math.abs(start.getY() - end.getY());
+            assertTrue(length <= 2 * direct + 100,
+                    title.getText() + " has an excessive detour: " + length + " versus " + direct);
+            cutSeen |= "Cut".equals(title.getText());
+        }
+        return cutSeen;
+    }
+
     private static boolean assertVisibleLinesMeetTitles(HelpPane pane) {
         List<Label> titles = new ArrayList<>();
         for (Node node : pane.lookupAll(".text-scroll-pane")) {

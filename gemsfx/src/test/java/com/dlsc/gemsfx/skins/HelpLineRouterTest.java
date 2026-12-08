@@ -75,6 +75,14 @@ public class HelpLineRouterTest {
                 new BoundingBox(190, 40, 40, 20), Collections.singletonList(obstacle), 300, 200, 2));
     }
 
+    @Test
+    public void rejectsExtremeDetourAroundObstacle() {
+        Bounds obstacle = new BoundingBox(180, 0, 20, 450);
+        assertNull("An extreme detour should allow the layout to try another page",
+                HelpLineRouter.route(new Point2D(100, 100), new BoundingBox(300, 100, 40, 20),
+                        Collections.singletonList(obstacle), 600, 600, 2));
+    }
+
     private static void assertOrthogonal(List<Point2D> points) {
         for (int i = 1; i < points.size(); i++) {
             Point2D first = points.get(i - 1);

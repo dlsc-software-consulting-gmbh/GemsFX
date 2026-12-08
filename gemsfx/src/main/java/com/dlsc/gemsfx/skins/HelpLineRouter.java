@@ -13,6 +13,7 @@ import java.util.List;
 final class HelpLineRouter {
 
     private static final double CLEARANCE = 8;
+    private static final double MAX_DETOUR = 100;
 
     private HelpLineRouter() {
     }
@@ -68,10 +69,13 @@ final class HelpLineRouter {
                     continue;
                 }
                 double score = (points.size() - 2) * 10000;
+                double length = 0;
                 for (int i = 1; i < points.size(); i++) {
                     Point2D a = points.get(i - 1);
                     Point2D b = points.get(i);
-                    score += a.distance(b);
+                    double segmentLength = a.distance(b);
+                    length += segmentLength;
+                    score += segmentLength;
                     for (List<Point2D> other : existingLines) {
                         for (int j = 1; j < other.size(); j++) {
                             Point2D c = other.get(j - 1);
@@ -82,6 +86,10 @@ final class HelpLineRouter {
                             }
                         }
                     }
+                }
+                double directLength = Math.abs(start.getX() - end.getX()) + Math.abs(start.getY() - end.getY());
+                if (length > directLength * 2 + MAX_DETOUR) {
+                    continue;
                 }
                 if (score < bestScore) {
                     best = points;
