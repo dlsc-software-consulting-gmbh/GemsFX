@@ -1,0 +1,112 @@
+.help-pane {
+}
+
+.help-pane .background {
+    -fx-background-color: linear-gradient(from 0% 0% to 0% 100%, #303034 0%, #050505 100%);
+}
+
+.help-pane .marker-view {
+    -fx-pref-width: 20px;
+    -fx-pref-height: 20px;
+    -fx-background-color: black, white, #e6912d;
+    -fx-background-insets: 0, 1, 3;
+    -fx-background-radius: 1000;
+}
+
+.help-pane .marker-line {
+    -fx-stroke: #e6912d;
+    -fx-stroke-width: 3;
+}
+
+.help-pane .help-page-controls {
+    -fx-background-color: rgba(0, 0, 0, 0.65);
+    -fx-background-radius: 20;
+    -fx-padding: 3 4;
+}
+
+.help-pane .help-page-arrow,
+.help-pane .help-page-dot {
+    -fx-background-color: transparent;
+    -fx-background-radius: 1000;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.help-pane .help-page-arrow {
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+}
+
+.help-pane .help-page-arrow .ikonli-font-icon {
+    -fx-icon-color: white;
+    -fx-icon-size: 19;
+}
+
+.help-pane .help-page-arrow:hover,
+.help-pane .help-page-arrow:focused,
+.help-pane .help-page-dot:focused {
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+}
+
+.help-pane .help-page-arrow:disabled {
+    -fx-opacity: 0.35;
+}
+
+.help-pane .help-page-dot {
+    -fx-min-width: 24;
+    -fx-pref-width: 24;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+}
+
+.help-pane .help-page-dot .dot {
+    -fx-min-width: 8;
+    -fx-pref-width: 8;
+    -fx-min-height: 8;
+    -fx-pref-height: 8;
+    -fx-max-width: 8;
+    -fx-max-height: 8;
+    -fx-background-color: rgba(255, 255, 255, 0.5);
+    -fx-background-radius: 1000;
+}
+
+.help-pane .help-page-dot:hover .dot {
+    -fx-background-color: white;
+}
+
+.help-pane .help-page-dot:selected .dot {
+    -fx-background-color: #e6912d;
+}
+
+.help-pane .text-scroll-pane,
+.help-pane .text-scroll-pane > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.help-pane .text-box .title {
+    -fx-padding: 2 6 2 6;
+    -fx-background-color: #e6912d;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.help-pane .text-box .description {
+    -fx-padding: 4 6 4 6;
+    -fx-text-fill: white;
+    -fx-font-style: italic;
+}
+
+.help-pane .text-box:aligned-description .description {
+    -fx-padding: 4 6 4 0;
+}
+
+.help-pane .text-box .link-icon {
+    -fx-padding: 0 6 0 6;
+}
+
+.help-pane .text-box .link-icon .ikonli-font-icon {
+    -fx-icon-color: white;
+}

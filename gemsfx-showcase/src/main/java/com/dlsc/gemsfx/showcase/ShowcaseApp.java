@@ -1012,6 +1012,11 @@ public class ShowcaseApp extends Application {
         sourceButton.setVisible(demoAvailable);
         sourceButton.setManaged(demoAvailable);
 
+        if (entry == null || entry.manual() == null) {
+            downloadButton.setVisible(false);
+            downloadButton.setManaged(false);
+        }
+
         // the drawer shows the source code of the previously selected demo
         sourceDrawer.setShowDrawer(false);
 
@@ -1142,7 +1147,8 @@ public class ShowcaseApp extends Application {
         dialog.setPrefHeight(constrain(demo.prefHeight(), dialogPane.getHeight()));
 
         // remembers the size of the dialog after the user has resized it
-        dialog.setId("demo." + entry.manual());
+        String demoId = entry.manual() != null ? entry.manual() : entry.demoClass().getSimpleName();
+        dialog.setId("demo." + demoId);
         dialog.setPreferences(preferences.node(dialog.getId()));
 
         dialogPane.showDialog(dialog);

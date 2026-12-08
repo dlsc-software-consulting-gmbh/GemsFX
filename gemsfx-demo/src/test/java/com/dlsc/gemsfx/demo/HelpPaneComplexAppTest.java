@@ -1,0 +1,318 @@
+package com.dlsc.gemsfx.demo;
+
+import com.dlsc.gemsfx.help.HelpPane;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.ToolBar;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.VBox;
+import javafx.scene.image.ImageView;
+import javafx.scene.shape.LineTo;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Comparator;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class HelpPaneComplexAppTest {
+
+    @BeforeAll
+    static void startToolkit() throws InterruptedException {
+        CountDownLatch started = new CountDownLatch(1);
+        try {
+            Platform.startup(started::countDown);
+            assertTrue(started.await(10, TimeUnit.SECONDS));
+        } catch (IllegalStateException alreadyStarted) {
+            // Another demo test started the toolkit.
+        }
+        Platform.setImplicitExit(false);
+    }
+
+    @Test
+    void showsHelpForTheEntireEditor() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new HelpPaneComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                ToolBar toolbar = (ToolBar) root.lookup("#editor-toolbar");
+                assertEquals(10, toolbar.getItems().size());
+                int markersWithLinks = 0;
+                for (Node node : toolbar.getItems()) {
+                    HelpPane.HelpMarker marker = assertInstanceOf(HelpPane.HelpMarker.class,
+                            node.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                    if (marker.getUrl() != null) {
+                        markersWithLinks++;
+                    }
+                }
+                assertTrue(markersWithLinks > 0 && markersWithLinks < toolbar.getItems().size(),
+                        "Only some toolbar markers should have example URLs");
+                TextArea editor = (TextArea) root.lookup("#editor-input");
+                assertInstanceOf(HelpPane.HelpMarker.class, editor.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                ((Button) toolbar.getItems().get(0)).fire();
+                assertTrue(editor.getText().isEmpty());
+                for (String id : new String[]{"#left-actions", "#right-actions", "#bottom-actions"}) {
+                    Pane group = (Pane) root.lookup(id);
+                    assertFalse(group.getChildren().isEmpty());
+                    for (Node node : group.getChildren()) {
+                        assertInstanceOf(HelpPane.HelpMarker.class, node.getProperties().get(HelpPane.HELP_CONTEXT_KEY));
+                    }
+                }
+                ((Button) root.lookup("#show-help")).fire();
+                HelpPane helpPane = (HelpPane) root.lookup(".help-pane");
+                assertSame(root.lookup("#editor-client"), helpPane.getHelpTarget());
+                Timeline waitForMarkers = new Timeline();
+                waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
+                    if (helpPane.lookupAll(".marker-view").size() != 22) {
+                        return;
+                    }
+                    waitForMarkers.stop();
+                    try {
+                        helpPane.requestLayout();
+                        helpPane.layout();
+                        boolean linkSeen = assertVisibleLinesMeetTitles(helpPane);
+                        Button next = (Button) helpPane.lookup(".help-next-page");
+                        assertFalse(next.isDisabled());
+                        next.fire();
+                        helpPane.layout();
+                        linkSeen |= assertVisibleLinesMeetTitles(helpPane);
+                        assertTopLaneFollowsTargets(helpPane);
+                        while (!next.isDisabled()) {
+                            next.fire();
+                            helpPane.layout();
+                            linkSeen |= assertVisibleLinesMeetTitles(helpPane);
+                        }
+                        assertTrue(linkSeen, "The Link marker must be checked");
+                        finished.complete(null);
+                    } catch (Throwable ex) {
+                        finished.completeExceptionally(ex);
+                    } finally {
+                        helpPane.hideHelp();
+                        stage.hide();
+                    }
+                }));
+                waitForMarkers.setCycleCount(400);
+                waitForMarkers.setOnFinished(event -> {
+                    finished.completeExceptionally(new AssertionError("Help markers did not appear"));
+                    stage.hide();
+                });
+                waitForMarkers.play();
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void resizingDoesNotProduceExcessiveMarkerDetours() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new HelpPaneComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                ((Button) root.lookup("#show-help")).fire();
+                HelpPane pane = (HelpPane) root.lookup(".help-pane");
+                Timeline waitForMarkers = new Timeline();
+                waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
+                    if (pane.lookupAll(".marker-view").size() != 22) {
+                        return;
+                    }
+                    waitForMarkers.stop();
+                    stage.setWidth(1350);
+                    stage.setHeight(1034);
+                    Timeline waitForResize = new Timeline(new KeyFrame(Duration.millis(300), resize -> {
+                        try {
+                            pane.requestLayout();
+                            pane.layout();
+                            Button next = (Button) pane.lookup(".help-next-page");
+                            boolean cutSeen = false;
+                            do {
+                                cutSeen |= assertNoExcessiveDetours(pane);
+                                if (next.isDisabled()) {
+                                    break;
+                                }
+                                next.fire();
+                                pane.layout();
+                            } while (true);
+                            assertTrue(cutSeen, "The resized Cut marker must be checked");
+                            finished.complete(null);
+                        } catch (Throwable ex) {
+                            finished.completeExceptionally(ex);
+                        } finally {
+                            pane.hideHelp();
+                            stage.hide();
+                        }
+                    }));
+                    waitForResize.play();
+                }));
+                waitForMarkers.setCycleCount(400);
+                waitForMarkers.setOnFinished(event -> {
+                    finished.completeExceptionally(new AssertionError("Help markers did not appear"));
+                    stage.hide();
+                });
+                waitForMarkers.play();
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
+    }
+
+    private static boolean assertNoExcessiveDetours(HelpPane pane) {
+        List<Label> titles = new ArrayList<>();
+        for (Node node : pane.lookupAll(".text-scroll-pane")) {
+            if (node.isVisible()) {
+                ScrollPane scrollPane = (ScrollPane) node;
+                scrollPane.layout();
+                VBox box = (VBox) scrollPane.getContent();
+                box.layout();
+                titles.add((Label) box.getChildren().get(0));
+            }
+        }
+        boolean cutSeen = false;
+        for (Node node : pane.lookupAll(".marker-line")) {
+            if (!node.isVisible()) {
+                continue;
+            }
+            Path path = (Path) node;
+            MoveTo move = (MoveTo) path.getElements().get(0);
+            Point2D start = path.localToScene(move.getX(), move.getY());
+            Point2D previous = start;
+            double length = 0;
+            for (int i = 1; i < path.getElements().size(); i++) {
+                LineTo segment = (LineTo) path.getElements().get(i);
+                Point2D point = path.localToScene(segment.getX(), segment.getY());
+                length += previous.distance(point);
+                previous = point;
+            }
+            Point2D end = previous;
+            Label title = titles.stream()
+                    .filter(label -> touches(label.localToScene(label.getLayoutBounds()), end))
+                    .findFirst().orElseThrow(() -> new AssertionError("No title for line ending at " + end));
+            double direct = Math.abs(start.getX() - end.getX()) + Math.abs(start.getY() - end.getY());
+            assertTrue(length <= 2 * direct + 100,
+                    title.getText() + " has an excessive detour: " + length + " versus " + direct);
+            cutSeen |= "Cut".equals(title.getText());
+        }
+        return cutSeen;
+    }
+
+    private static boolean assertVisibleLinesMeetTitles(HelpPane pane) {
+        List<Label> titles = new ArrayList<>();
+        for (Node node : pane.lookupAll(".text-scroll-pane")) {
+            if (node.isVisible()) {
+                ScrollPane scrollPane = (ScrollPane) node;
+                scrollPane.layout();
+                VBox box = (VBox) scrollPane.getContent();
+                box.layout();
+                Label title = (Label) box.getChildren().get(0);
+                titles.add(title);
+            }
+        }
+        int lines = 0;
+        boolean linkSeen = false;
+        for (Node node : pane.lookupAll(".marker-line")) {
+            if (node.isVisible()) {
+                Path path = (Path) node;
+                LineTo end = (LineTo) path.getElements().get(path.getElements().size() - 1);
+                Point2D point = path.localToScene(end.getX(), end.getY());
+                Label title = titles.stream()
+                        .filter(label -> touches(label.localToScene(label.getLayoutBounds()), point))
+                        .findFirst().orElseThrow(() -> new AssertionError("Line endpoint does not meet a title: " + point));
+                Bounds bounds = title.localToScene(title.getLayoutBounds());
+                int last = path.getElements().size() - 1;
+                Point2D previous;
+                if (last == 1) {
+                    MoveTo start = (MoveTo) path.getElements().get(0);
+                    previous = path.localToScene(start.getX(), start.getY());
+                } else {
+                    LineTo prior = (LineTo) path.getElements().get(last - 1);
+                    previous = path.localToScene(prior.getX(), prior.getY());
+                }
+                double stroke = path.getStrokeWidth() / 2;
+                boolean vertical = Math.abs(previous.getX() - point.getX()) < .01
+                        && (Math.abs(point.getX() - stroke - bounds.getMinX()) < .1
+                        || Math.abs(point.getX() + stroke - bounds.getMaxX()) < .1);
+                boolean horizontal = Math.abs(previous.getY() - point.getY()) < .01
+                        && (Math.abs(point.getY() - stroke - bounds.getMinY()) < .1
+                        || Math.abs(point.getY() + stroke - bounds.getMaxY()) < .1);
+                assertTrue(vertical || horizontal, "Final line segment does not align with " + title.getText()
+                        + ": " + previous + " -> " + point + ", title " + bounds);
+                linkSeen |= "Link".equals(title.getText());
+                lines++;
+            }
+        }
+        assertTrue(lines > 0);
+        return linkSeen;
+    }
+
+    private static boolean touches(Bounds bounds, Point2D point) {
+        double epsilon = 1.5;
+        boolean withinX = point.getX() >= bounds.getMinX() - epsilon && point.getX() <= bounds.getMaxX() + epsilon;
+        boolean withinY = point.getY() >= bounds.getMinY() - epsilon && point.getY() <= bounds.getMaxY() + epsilon;
+        return withinX && (Math.abs(point.getY() - bounds.getMinY()) <= epsilon
+                || Math.abs(point.getY() - bounds.getMaxY()) <= epsilon)
+                || withinY && (Math.abs(point.getX() - bounds.getMinX()) <= epsilon
+                || Math.abs(point.getX() - bounds.getMaxX()) <= epsilon);
+    }
+
+    private static void assertTopLaneFollowsTargets(HelpPane pane) {
+        ImageView image = pane.lookupAll("*").stream().filter(ImageView.class::isInstance)
+                .map(ImageView.class::cast).findFirst().orElseThrow();
+        double imageTop = image.localToScene(image.getLayoutBounds()).getMinY();
+        List<Bounds> titles = new ArrayList<>();
+        for (Node node : pane.lookupAll(".text-scroll-pane")) {
+            if (node.isVisible()) {
+                ScrollPane scrollPane = (ScrollPane) node;
+                VBox box = (VBox) scrollPane.getContent();
+                Label title = (Label) box.getChildren().get(0);
+                Bounds bounds = title.localToScene(title.getLayoutBounds());
+                if (bounds.getMaxY() <= imageTop) {
+                    titles.add(bounds);
+                }
+            }
+        }
+        List<double[]> positions = new ArrayList<>();
+        for (Node node : pane.lookupAll(".marker-line")) {
+            if (node.isVisible()) {
+                Path path = (Path) node;
+                MoveTo start = (MoveTo) path.getElements().get(0);
+                LineTo end = (LineTo) path.getElements().get(path.getElements().size() - 1);
+                Point2D target = path.localToScene(start.getX(), start.getY());
+                Point2D endpoint = path.localToScene(end.getX(), end.getY());
+                titles.stream().filter(bounds -> touches(bounds, endpoint)).findFirst()
+                        .ifPresent(bounds -> positions.add(new double[]{target.getX(), bounds.getMinX()}));
+            }
+        }
+        positions.sort(Comparator.comparingDouble(position -> position[0]));
+        assertTrue(positions.size() >= 2, "The page should contain multiple top-lane markers");
+        for (int i = 1; i < positions.size(); i++) {
+            assertTrue(positions.get(i - 1)[1] <= positions.get(i)[1],
+                    "Top-lane labels must follow their targets from left to right");
+        }
+    }
+}
