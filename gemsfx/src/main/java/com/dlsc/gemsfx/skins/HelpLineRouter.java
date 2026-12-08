@@ -24,11 +24,11 @@ final class HelpLineRouter {
 
     static List<Point2D> route(Point2D start, Bounds target, List<Bounds> obstacles,
                                List<List<Point2D>> existingLines, double width, double height, int maxBends) {
-        double x = clamp(start.getX(), target.getMinX(), target.getMaxX());
-        double y = clamp(start.getY(), target.getMinY(), target.getMaxY());
         List<Point2D> ends = Arrays.asList(
-                new Point2D(target.getMinX(), y), new Point2D(target.getMaxX(), y),
-                new Point2D(x, target.getMinY()), new Point2D(x, target.getMaxY()));
+                new Point2D(target.getMinX(), target.getMinY()),
+                new Point2D(target.getMaxX(), target.getMinY()),
+                new Point2D(target.getMinX(), target.getMaxY()),
+                new Point2D(target.getMaxX(), target.getMaxY()));
         List<Double> xs = new ArrayList<>(Arrays.asList(0d, width));
         List<Double> ys = new ArrayList<>(Arrays.asList(0d, height));
         if (maxBends >= 2) {

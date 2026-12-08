@@ -90,13 +90,19 @@ class HelpPaneComplexAppTest {
                     try {
                         helpPane.requestLayout();
                         helpPane.layout();
-                        assertVisibleLinesMeetTitles(helpPane);
+                        boolean linkSeen = assertVisibleLinesMeetTitles(helpPane);
                         Button next = (Button) helpPane.lookup(".help-next-page");
                         assertFalse(next.isDisabled());
                         next.fire();
                         helpPane.layout();
-                        assertVisibleLinesMeetTitles(helpPane);
+                        linkSeen |= assertVisibleLinesMeetTitles(helpPane);
                         assertTopLaneFollowsTargets(helpPane);
+                        while (!next.isDisabled()) {
+                            next.fire();
+                            helpPane.layout();
+                            linkSeen |= assertVisibleLinesMeetTitles(helpPane);
+                        }
+                        assertTrue(linkSeen, "The Link marker must be checked");
                         finished.complete(null);
                     } catch (Throwable ex) {
                         finished.completeExceptionally(ex);
@@ -119,8 +125,8 @@ class HelpPaneComplexAppTest {
         finished.get(30, TimeUnit.SECONDS);
     }
 
-    private static void assertVisibleLinesMeetTitles(HelpPane pane) {
-        List<Bounds> titles = new ArrayList<>();
+    private static boolean assertVisibleLinesMeetTitles(HelpPane pane) {
+        List<Label> titles = new ArrayList<>();
         for (Node node : pane.lookupAll(".text-scroll-pane")) {
             if (node.isVisible()) {
                 ScrollPane scrollPane = (ScrollPane) node;
@@ -128,21 +134,44 @@ class HelpPaneComplexAppTest {
                 VBox box = (VBox) scrollPane.getContent();
                 box.layout();
                 Label title = (Label) box.getChildren().get(0);
-                titles.add(title.localToScene(title.getLayoutBounds()));
+                titles.add(title);
             }
         }
         int lines = 0;
+        boolean linkSeen = false;
         for (Node node : pane.lookupAll(".marker-line")) {
             if (node.isVisible()) {
                 Path path = (Path) node;
                 LineTo end = (LineTo) path.getElements().get(path.getElements().size() - 1);
                 Point2D point = path.localToScene(end.getX(), end.getY());
-                assertTrue(titles.stream().anyMatch(bounds -> touches(bounds, point)),
-                        "Line endpoint does not meet a title: " + point);
+                Label title = titles.stream()
+                        .filter(label -> touches(label.localToScene(label.getLayoutBounds()), point))
+                        .findFirst().orElseThrow(() -> new AssertionError("Line endpoint does not meet a title: " + point));
+                Bounds bounds = title.localToScene(title.getLayoutBounds());
+                int last = path.getElements().size() - 1;
+                Point2D previous;
+                if (last == 1) {
+                    MoveTo start = (MoveTo) path.getElements().get(0);
+                    previous = path.localToScene(start.getX(), start.getY());
+                } else {
+                    LineTo prior = (LineTo) path.getElements().get(last - 1);
+                    previous = path.localToScene(prior.getX(), prior.getY());
+                }
+                double stroke = path.getStrokeWidth() / 2;
+                boolean vertical = Math.abs(previous.getX() - point.getX()) < .01
+                        && (Math.abs(point.getX() - stroke - bounds.getMinX()) < .1
+                        || Math.abs(point.getX() + stroke - bounds.getMaxX()) < .1);
+                boolean horizontal = Math.abs(previous.getY() - point.getY()) < .01
+                        && (Math.abs(point.getY() - stroke - bounds.getMinY()) < .1
+                        || Math.abs(point.getY() + stroke - bounds.getMaxY()) < .1);
+                assertTrue(vertical || horizontal, "Final line segment does not align with " + title.getText()
+                        + ": " + previous + " -> " + point + ", title " + bounds);
+                linkSeen |= "Link".equals(title.getText());
                 lines++;
             }
         }
         assertTrue(lines > 0);
+        return linkSeen;
     }
 
     private static boolean touches(Bounds bounds, Point2D point) {

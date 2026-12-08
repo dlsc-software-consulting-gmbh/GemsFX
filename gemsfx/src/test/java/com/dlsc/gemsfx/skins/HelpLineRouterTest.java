@@ -15,13 +15,30 @@ public class HelpLineRouterTest {
 
     @Test
     public void prefersStraightOrthogonalLineWhenPossible() {
-        List<Point2D> route = HelpLineRouter.route(new Point2D(10, 50),
+        List<Point2D> route = HelpLineRouter.route(new Point2D(10, 40),
                 new BoundingBox(190, 40, 40, 20), Collections.emptyList(), 300, 200, 2);
 
         assertNotNull(route);
         assertEquals(2, route.size());
         assertOrthogonal(route);
-        assertEquals(50, route.get(1).getY(), 0);
+        assertEquals(40, route.get(1).getY(), 0);
+    }
+
+    @Test
+    public void finalSegmentFollowsAnEdgeOfTheTitle() {
+        Bounds title = new BoundingBox(100, 100, 40, 20);
+        for (Point2D start : new Point2D[]{new Point2D(120, 10), new Point2D(120, 190),
+                new Point2D(10, 110), new Point2D(290, 110)}) {
+            List<Point2D> route = HelpLineRouter.route(start, title, Collections.emptyList(), 300, 200, 2);
+            assertNotNull(route);
+            Point2D end = route.get(route.size() - 1);
+            Point2D previous = route.get(route.size() - 2);
+            boolean verticalEdge = end.getX() == previous.getX()
+                    && (end.getX() == title.getMinX() || end.getX() == title.getMaxX());
+            boolean horizontalEdge = end.getY() == previous.getY()
+                    && (end.getY() == title.getMinY() || end.getY() == title.getMaxY());
+            assertTrue("Final segment must follow a title edge: " + route, verticalEdge || horizontalEdge);
+        }
     }
 
     @Test

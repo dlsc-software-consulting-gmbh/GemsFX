@@ -61,9 +61,11 @@ final class HelpMarkerLayout {
                 }
                 if (best == null) {
                     Bounds bounds = new BoundingBox(0, 0, item.width, item.height);
-                    Point2D end = nearestPoint(item.anchor, titleBounds(item, bounds));
+                    Point2D end = nearestCorner(item.anchor, titleBounds(item, bounds));
                     Point2D bend = new Point2D(item.anchor.getX(), end.getY());
-                    best = new Placement(item, bounds, Arrays.asList(item.anchor, bend, end), 0, null);
+                    List<Point2D> route = item.anchor.equals(bend) || bend.equals(end)
+                            ? Arrays.asList(item.anchor, end) : Arrays.asList(item.anchor, bend, end);
+                    best = new Placement(item, bounds, route, 0, null);
                 }
             } else {
                 bestPage.clear();
@@ -302,9 +304,9 @@ final class HelpMarkerLayout {
         }
     }
 
-    private static Point2D nearestPoint(Point2D point, Bounds bounds) {
-        double x = Math.max(bounds.getMinX(), Math.min(point.getX(), bounds.getMaxX()));
-        double y = Math.max(bounds.getMinY(), Math.min(point.getY(), bounds.getMaxY()));
+    private static Point2D nearestCorner(Point2D point, Bounds bounds) {
+        double x = point.getX() < bounds.getCenterX() ? bounds.getMinX() : bounds.getMaxX();
+        double y = point.getY() < bounds.getCenterY() ? bounds.getMinY() : bounds.getMaxY();
         return new Point2D(x, y);
     }
 

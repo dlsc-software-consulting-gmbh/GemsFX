@@ -107,6 +107,22 @@ public class HelpMarkerLayoutTest extends FxTestBase {
         });
     }
 
+    @Test
+    public void fallbackRouteStillEndsAlongTitleEdge() {
+        runFx(() -> {
+            HelpMarkerLayout.Item item = item(5, 5);
+            HelpMarkerLayout.Placement placement = HelpMarkerLayout.layout(
+                    Arrays.asList(item), 10, 10, new BoundingBox(0, 0, 10, 10)).get(0).get(0);
+            Point2D end = placement.route.get(placement.route.size() - 1);
+            Point2D previous = placement.route.get(placement.route.size() - 2);
+            assertTrue("The fallback must end at a title corner",
+                    (end.getX() == placement.bounds.getMinX() || end.getX() == placement.bounds.getMaxX())
+                            && (end.getY() == placement.bounds.getMinY() || end.getY() == placement.bounds.getMaxY()));
+            assertTrue("The final segment must follow a title edge",
+                    !end.equals(previous) && (end.getX() == previous.getX() || end.getY() == previous.getY()));
+        });
+    }
+
     private static HelpMarkerLayout.Item item(double x, double y) {
         HelpPaneSkin.MarkerView view = new HelpPaneSkin.MarkerView(new HelpMarker(),
                 new BoundingBox(0, 0, 300, 200), new BoundingBox(x, y, 0, 0), false);
