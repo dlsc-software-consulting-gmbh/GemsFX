@@ -144,6 +144,30 @@ public class ResourceBundleManagerTest {
         }
     }
 
+    @Test
+    public void contextHelpBundlesContainAllKeysAndFormatPageNumbers() throws IOException {
+        Set<String> keys = Set.of("accessible.text.previous-page", "accessible.text.next-page",
+                "accessible.text.page", "accessible.text.current-page");
+        for (String language : List.of("ar", "da", "de", "en", "es", "fi", "fr", "it",
+                "ja", "nl", "no", "pt", "sv", "uk", "zh")) {
+            String path = "context-help-view_" + language + ".properties";
+            Properties properties = new Properties();
+            try (InputStream stream = getClass().getClassLoader().getResourceAsStream(path)) {
+                assertTrue("Missing bundle: " + path, stream != null);
+                properties.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            }
+            assertEquals(path, keys, properties.stringPropertyNames());
+            for (String key : keys) {
+                assertTrue(path + ": empty " + key, !properties.getProperty(key).isBlank());
+            }
+            for (String key : List.of("accessible.text.page", "accessible.text.current-page")) {
+                String formatted = new MessageFormat(properties.getProperty(key), Locale.forLanguageTag(language))
+                        .format(new Object[]{"1", "2"});
+                assertTrue(path + ": " + formatted, formatted.contains("1") && formatted.contains("2"));
+            }
+        }
+    }
+
     private Map<ResourceBundleManager.BundleType, Set<String>> collectKeys(Pattern pattern) throws IOException {
         Map<ResourceBundleManager.BundleType, Set<String>> required = new TreeMap<>();
         Path sourceRoot = resolveSourceRoot();
