@@ -6,7 +6,7 @@
   <title>GemsFX — JavaFX Custom Controls &amp; Utilities</title>
   <meta name="description" content="GemsFX is a rich collection of custom JavaFX controls and utilities. Explore date pickers, search fields, paging, tree views, notifications and more." />
   <link rel="icon" type="image/png" href="screenshots/icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=4.4.2" />
+  <link rel="stylesheet" href="css/style.css?v=4.4.2-1" />
 </head>
 <body>
 
@@ -133,6 +133,30 @@
         <p class="showcase-note">Prefer running it from the sources? Use Maven:</p>
         <pre>mvn javafx:run -f gemsfx-showcase/pom.xml</pre>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     RECENT CONTROLS
+     ============================================================ -->
+<section class="recent-section" id="recent-controls">
+  <div class="container">
+    <h2 class="section-heading">Recently added</h2>
+    <p class="section-sub">Explore new ways to organize and explain your application.</p>
+    <div class="recent-grid">
+      <a class="recent-card" href="#control-context-help-view" data-reveal-control>
+        <img src="manuals/src/graphics/context-help-view/cover.svg" alt="" loading="lazy" />
+        <span class="recent-card-content"><strong>ContextHelpView</strong><span>Explain visible UI with annotated snapshots and clickable markers.</span><span class="recent-link">Explore control →</span></span>
+      </a>
+      <a class="recent-card" href="#control-introduction-overlay" data-reveal-control>
+        <img src="manuals/src/graphics/introduction-overlay/cover.svg" alt="" loading="lazy" />
+        <span class="recent-card-content"><strong>IntroductionOverlay</strong><span>Guide users through features with a step-by-step tour.</span><span class="recent-link">Explore control →</span></span>
+      </a>
+      <a class="recent-card" href="#control-docking-pane" data-reveal-control>
+        <img src="manuals/src/graphics/docking-pane/cover.svg" alt="" loading="lazy" />
+        <span class="recent-card-content"><strong>DockingPane</strong><span>Build flexible workspaces with dockable tabs and split layouts.</span><span class="recent-link">Explore control →</span></span>
+      </a>
     </div>
   </div>
 </section>
@@ -634,7 +658,7 @@ requires com.dlsc.gemsfx;</pre>
         </div>
       </article>
 
-      <article class="control-card" data-visible="1"
+      <article class="control-card" id="control-docking-pane" data-visible="1"
         data-category="layout" data-cat-color="layout"
         data-name="DockingPane"
         data-desc="IDE-style docking control with draggable title tabs, split layouts, preferred sizes in weights or pixels, floating panes, and context snapshot/restore APIs."
@@ -729,7 +753,7 @@ requires com.dlsc.gemsfx;</pre>
         </div>
       </article>
 
-      <article class="control-card" data-visible="1"
+      <article class="control-card" id="control-context-help-view" data-visible="1"
         data-category="layout" data-cat-color="layout"
         data-name="ContextHelpView"
         data-desc="Contextual help with annotated snapshots of visible application content."
@@ -748,7 +772,7 @@ requires com.dlsc.gemsfx;</pre>
         </div>
       </article>
 
-      <article class="control-card" data-visible="1"
+      <article class="control-card" id="control-introduction-overlay" data-visible="1"
         data-category="layout" data-cat-color="layout"
         data-name="IntroductionOverlay"
         data-desc="Guided introduction that highlights application features one step at a time."
@@ -1593,6 +1617,6 @@ requires com.dlsc.gemsfx;</pre>
   </div>
 </footer>
 
-<script src="js/main.js?v=4.4.2"></script>
+<script src="js/main.js?v=4.4.2-1"></script>
 </body>
 </html>

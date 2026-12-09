@@ -107,6 +107,14 @@
       var target = document.querySelector(link.getAttribute('href'));
       if (target) {
         e.preventDefault();
+        if (link.hasAttribute('data-reveal-control')) {
+          activeFilter = 'all';
+          if (searchInput) searchInput.value = '';
+          pills.forEach(function (pill) {
+            pill.classList.toggle('active', pill.dataset.filter === 'all');
+          });
+          applyFilters();
+        }
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });

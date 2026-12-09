@@ -367,6 +367,31 @@ img { max-width: 100%; display: block; }
 .copy-btn.copied { color: var(--teal); border-color: var(--teal); }
 
 /* ============================================================
+   RECENT CONTROLS
+   ============================================================ */
+.recent-section { padding: 3rem 0; }
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1.25rem;
+}
+.recent-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  transition: border-color var(--transition), transform var(--transition);
+}
+.recent-card:hover { border-color: var(--accent-light); transform: translateY(-2px); text-decoration: none; }
+.recent-card img { width: 100%; aspect-ratio: 2 / 1; object-fit: contain; background: #fff; }
+.recent-card-content { display: grid; gap: 0.35rem; padding: 1rem 1.2rem; }
+.recent-card-content > span { color: var(--text-secondary); font-size: 0.9rem; }
+.recent-card-content .recent-link { color: var(--accent-light); font-weight: 600; }
+
+/* ============================================================
    CONTROLS GALLERY
    ============================================================ */
 .gallery-section {
@@ -459,6 +484,7 @@ img { max-width: 100%; display: block; }
 
 /* ── Control card ── */
 .control-card {
+  scroll-margin-top: 85px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
