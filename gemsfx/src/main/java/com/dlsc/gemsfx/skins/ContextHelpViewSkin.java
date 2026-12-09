@@ -45,6 +45,7 @@ import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Translate;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -75,7 +76,8 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     private static final PseudoClass CLICKABLE = PseudoClass.getPseudoClass("clickable");
     private static final int MAX_PAGE_DOTS = 7;
     private static final double PAGE_DOT_WIDTH = 24;
-    private static final double PAGE_BOTTOM_GAP = 10;
+    private static final double CONTENT_PADDING = 20;
+    private static final double PAGE_AREA_HEIGHT = 45;
 
     private final ImageView imageView;
     private final StackPane background;
@@ -115,6 +117,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
         imageView = new ImageView();
         imageView.setManaged(false);
+        clipToContent(imageView);
         StackPane.setAlignment(imageView, Pos.CENTER_LEFT);
 
         Reflection reflection = new Reflection();
@@ -148,6 +151,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         pageControls.setAlignment(Pos.CENTER);
         pageControls.setManaged(false);
         pageControls.setVisible(false);
+        clipToContent(pageControls);
         previousPage.setOnAction(evt -> changePage(currentPage - 1));
         nextPage.setOnAction(evt -> changePage(currentPage + 1));
         getChildren().addAll(background, imageView, pageControls);
@@ -267,9 +271,11 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
         MarkerView markerView = new MarkerView(marker, targetBounds,
                 node.localToScene(node.getLayoutBounds()), wrapped);
+        clipToContent(markerView);
         markerView.installInteraction(getSkinnable(), node);
         Path markerLine = new Path();
         markerLine.setFill(null);
+        clipToContent(markerLine);
 
         Label titleLabel = new Label();
         titleLabel.textProperty().bind(marker.titleProperty());
@@ -326,6 +332,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         markerLine.getStyleClass().add("marker-line");
         markerLine.setManaged(false);
         ScrollPane textPane = new ScrollPane(textBox);
+        clipToContent(textPane);
         textPane.getStyleClass().add("text-scroll-pane");
         textPane.setManaged(false);
         textPane.setFitToWidth(true);
@@ -405,15 +412,20 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
     @Override
     protected void layoutChildren(double contentX, double contentY, double contentWidth, double contentHeight) {
-        if (imageTimeline != null && imageTimeline.getStatus() == Animation.Status.RUNNING) {
-            return;
-        }
-
         super.layoutChildren(contentX, contentY, contentWidth, contentHeight);
         if (imageView.getImage() == null) {
             return;
         }
 
+        if (!hasMarkerSpace()) {
+            hideContent();
+            return;
+        }
+
+        imageView.setVisible(true);
+        if (imageTimeline != null && imageTimeline.getStatus() == Animation.Status.RUNNING) {
+            return;
+        }
         calculateImageBounds();
         imageView.setFitWidth(imageWidth);
         imageView.setFitHeight(imageHeight);
@@ -443,17 +455,19 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     }
 
     private void layoutAutomaticMarkers() {
-        double width = getSkinnable().getWidth();
-        double height = getSkinnable().getHeight();
-        if (width <= 0 || height <= 0) {
+        if (!hasMarkerSpace()) {
+            hideContent();
             return;
         }
-        double layoutHeight = Math.max(1, height - 45 - PAGE_BOTTOM_GAP);
+        double offsetX = layoutLeft();
+        double offsetY = layoutTop();
+        double width = layoutWidth();
+        double height = layoutHeight();
         List<ContextHelpMarkerLayout.Item> items = new ArrayList<>();
         for (MarkerView view : markerLineMap.keySet()) {
             VBox textBox = markerTextBoxMap.get(view);
             double textWidth = Math.max(1, Math.min(textBox.prefWidth(-1), width * .4));
-            double textHeight = Math.max(1, Math.min(textBox.prefHeight(textWidth), layoutHeight * .4));
+            double textHeight = Math.max(1, Math.min(textBox.prefHeight(textWidth), height * .4));
             Label title = (Label) textBox.getChildren().get(0);
             double contentWidth = textWidth;
             if (textBox.prefHeight(textWidth) > textHeight) {
@@ -465,11 +479,11 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             }
             double titleWidth = Math.min(contentWidth, snapSizeX(title.prefWidth(-1)));
             double titleHeight = Math.min(textHeight, snapSizeY(title.prefHeight(titleWidth)));
-            items.add(new ContextHelpMarkerLayout.Item(view, calculateMarkerLocation(view), textWidth, textHeight,
+            items.add(new ContextHelpMarkerLayout.Item(view, calculateMarkerLocation(view).subtract(offsetX, offsetY), textWidth, textHeight,
                     titleWidth, titleHeight, markerLineMap.get(view).getStrokeWidth() / 2));
         }
-        List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(items, width, layoutHeight,
-                new BoundingBox(imageLocationX, imageLocationY, imageWidth, imageHeight));
+        List<List<ContextHelpMarkerLayout.Placement>> pages = ContextHelpMarkerLayout.layout(items, width, height,
+                new BoundingBox(imageLocationX - offsetX, imageLocationY - offsetY, imageWidth, imageHeight));
         pageCount = pages.size();
         currentPage = Math.max(0, Math.min(currentPage, pageCount - 1));
         boolean multiplePages = pageCount > 1;
@@ -478,12 +492,17 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         nextPage.setDisable(currentPage >= pageCount - 1);
         if (multiplePages) {
             pageControls.applyCss();
-            updatePageDots(width);
+            double availableWidth = getSkinnable().getWidth() - leftPadding() - rightPadding();
+            updatePageDots(availableWidth);
             pageControls.applyCss();
-            double controlsWidth = Math.min(width, pageControls.prefWidth(-1));
-            double controlsHeight = Math.min(Math.max(0, height - PAGE_BOTTOM_GAP),
-                    Math.min(45, pageControls.prefHeight(controlsWidth)));
-            pageControls.resizeRelocate((width - controlsWidth) / 2, Math.max(0, height - controlsHeight - PAGE_BOTTOM_GAP),
+            double controlsWidth = pageControls.prefWidth(-1);
+            if (controlsWidth > availableWidth) {
+                hideContent();
+                return;
+            }
+            double controlsHeight = Math.min(PAGE_AREA_HEIGHT, pageControls.prefHeight(controlsWidth));
+            pageControls.resizeRelocate(leftPadding() + (availableWidth - controlsWidth) / 2,
+                    getSkinnable().getHeight() - bottomPadding() - controlsHeight,
                     controlsWidth, controlsHeight);
             pageControls.toFront();
         }
@@ -521,13 +540,16 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             Point2D anchor = placement.item.anchor;
             double markerWidth = view.prefWidth(-1);
             double markerHeight = view.prefHeight(-1);
-            view.resizeRelocate(anchor.getX() - markerWidth / 2, anchor.getY() - markerHeight / 2,
+            view.resizeRelocate(offsetX + anchor.getX() - markerWidth / 2, offsetY + anchor.getY() - markerHeight / 2,
                     markerWidth, markerHeight);
             Path path = markerLineMap.get(view);
+            path.setLayoutX(offsetX);
+            path.setLayoutY(offsetY);
             setRoute(path, placement.route);
             ScrollPane textPane = markerTextPaneMap.get(view);
             Bounds bounds = placement.bounds;
-            textPane.resizeRelocate(bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight());
+            textPane.resizeRelocate(offsetX + bounds.getMinX(), offsetY + bounds.getMinY(),
+                    bounds.getWidth(), bounds.getHeight());
         }
     }
 
@@ -626,17 +648,81 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     }
 
     private void calculateImageBounds() {
+        double contentWidth = layoutWidth();
+        double contentHeight = layoutHeight();
+        double markerWidth = markerLineMap.keySet().stream().mapToDouble(view -> view.prefWidth(-1)).max().orElse(20);
+        double markerHeight = markerLineMap.keySet().stream().mapToDouble(view -> view.prefHeight(-1)).max().orElse(20);
         Insets insets = getSkinnable().getInsets();
-        double contentWidth = getSkinnable().getWidth() - insets.getLeft() - insets.getRight();
-        double contentHeight = getSkinnable().getHeight() - insets.getTop() - insets.getBottom();
-        double scaleX = (contentWidth * .65) / imageView.getImage().getWidth();
-        double scaleY = (contentHeight * .65) / imageView.getImage().getHeight();
+        double preferredWidth = (getSkinnable().getWidth() - insets.getLeft() - insets.getRight()) * .65;
+        double preferredHeight = (getSkinnable().getHeight() - insets.getTop() - insets.getBottom()) * .65;
+        double scaleX = Math.max(0, Math.min(preferredWidth, contentWidth - markerWidth)) / imageView.getImage().getWidth();
+        double scaleY = Math.max(0, Math.min(preferredHeight, contentHeight - markerHeight)) / imageView.getImage().getHeight();
 
         scale = Math.min(scaleX, scaleY);
         imageWidth = imageView.getImage().getWidth() * scale;
         imageHeight = imageView.getImage().getHeight() * scale;
-        imageLocationX = insets.getLeft() + (contentWidth - imageWidth) / 2;
-        imageLocationY = insets.getTop() + (contentHeight - imageHeight) / 2;
+        imageLocationX = layoutLeft() + (contentWidth - imageWidth) / 2;
+        imageLocationY = layoutTop() + (contentHeight - imageHeight) / 2;
+    }
+
+    private void clipToContent(Node node) {
+        Rectangle clip = new Rectangle();
+        clip.xProperty().bind(Bindings.subtract(CONTENT_PADDING, node.layoutXProperty()));
+        clip.yProperty().bind(Bindings.subtract(CONTENT_PADDING, node.layoutYProperty()));
+        clip.widthProperty().bind(Bindings.max(0, getSkinnable().widthProperty().subtract(2 * CONTENT_PADDING)));
+        clip.heightProperty().bind(Bindings.max(0, getSkinnable().heightProperty().subtract(2 * CONTENT_PADDING)));
+        node.setClip(clip);
+    }
+
+    private boolean hasMarkerSpace() {
+        double markerWidth = markerLineMap.keySet().stream().mapToDouble(view -> view.prefWidth(-1)).max().orElse(20);
+        double markerHeight = markerLineMap.keySet().stream().mapToDouble(view -> view.prefHeight(-1)).max().orElse(20);
+        return layoutWidth() > markerWidth && layoutHeight() > markerHeight;
+    }
+
+    private void hideContent() {
+        imageView.setVisible(false);
+        pageControls.setVisible(false);
+        markerLineMap.forEach((view, line) -> {
+            view.setVisible(false);
+            line.setVisible(false);
+            markerTextPaneMap.get(view).setVisible(false);
+        });
+        automaticLayoutInitialized = !markerLineMap.isEmpty();
+        displayedMarkers.clear();
+    }
+
+    private double strokePadding() {
+        return markerLineMap.values().stream().mapToDouble(path -> path.getStrokeWidth() / 2).max().orElse(1.5);
+    }
+
+    private double leftPadding() {
+        return Math.max(CONTENT_PADDING, getSkinnable().getInsets().getLeft());
+    }
+
+    private double rightPadding() {
+        return Math.max(CONTENT_PADDING, getSkinnable().getInsets().getRight());
+    }
+
+    private double bottomPadding() {
+        return Math.max(CONTENT_PADDING, getSkinnable().getInsets().getBottom());
+    }
+
+    private double layoutLeft() {
+        return leftPadding() + strokePadding();
+    }
+
+    private double layoutTop() {
+        return Math.max(CONTENT_PADDING, getSkinnable().getInsets().getTop()) + strokePadding();
+    }
+
+    private double layoutWidth() {
+        return Math.max(0, getSkinnable().getWidth() - leftPadding() - rightPadding() - 2 * strokePadding());
+    }
+
+    private double layoutHeight() {
+        return Math.max(0, getSkinnable().getHeight() - layoutTop() - bottomPadding()
+                - strokePadding() - PAGE_AREA_HEIGHT);
     }
 
     static class MarkerView extends Region {

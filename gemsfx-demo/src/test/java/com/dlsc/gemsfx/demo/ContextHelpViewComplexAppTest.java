@@ -160,12 +160,21 @@ class ContextHelpViewComplexAppTest {
                         help.requestLayout();
                         help.layout();
                         String expectedTitle = expectedTitles[index[0] - 1];
-                        assertTrue(help.lookupAll(".text-scroll-pane").stream()
-                                .filter(Node::isVisible)
-                                .map(ScrollPane.class::cast)
-                                .map(scroll -> (Label) ((VBox) scroll.getContent()).getChildren().get(0))
-                                .anyMatch(label -> expectedTitle.equals(label.getText())),
-                                "The selected tab's help should show " + expectedTitle);
+                        Button next = (Button) help.lookup(".help-next-page");
+                        boolean found;
+                        do {
+                            found = help.lookupAll(".text-scroll-pane").stream()
+                                    .filter(Node::isVisible)
+                                    .map(ScrollPane.class::cast)
+                                    .map(scroll -> (Label) ((VBox) scroll.getContent()).getChildren().get(0))
+                                    .anyMatch(label -> expectedTitle.equals(label.getText()));
+                            if (found || next.isDisabled()) {
+                                break;
+                            }
+                            next.fire();
+                            help.layout();
+                        } while (true);
+                        assertTrue(found, "The selected tab's help should show " + expectedTitle);
                         if (index[0] == 1) {
                             help.hideHelp();
                             index[0] = 2;

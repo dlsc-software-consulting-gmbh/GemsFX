@@ -408,7 +408,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.layout();
             ScrollPane textPane = skin.textPane();
             assertTrue("Description extends past the left edge: " + textPane.getLayoutX(),
-                    textPane.getLayoutX() >= 0);
+                    textPane.getLayoutX() >= 20);
             textPane.applyCss();
             textPane.layout();
             assertTrue("Ordinary descriptions should fit without scrolling",
@@ -890,7 +890,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.layout();
             Button previous = skin.pageButton("help-previous-page");
             Button next = skin.pageButton("help-next-page");
-            assertEquals("Pagination controls need space below them", 10,
+            assertEquals("Pagination controls need space below them", 20,
                     pane.getHeight() - previous.getParent().getBoundsInParent().getMaxY(), .01);
             assertNotNull("Previous page should use an arrow icon", previous.getGraphic());
             assertNotNull("Next page should use an arrow icon", next.getGraphic());
@@ -957,6 +957,178 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             assertFalse(skin.pageButton("help-next-page").getParent().isVisible());
             pane.hideHelp();
         });
+    }
+
+    @Test
+    public void contentKeepsPaddingAcrossPagesAndResizes() {
+        Pane target = new Pane();
+        for (double[] position : new double[][]{{0, 0}, {770, 0}, {0, 570}, {770, 570}}) {
+            Region item = new Region();
+            item.resizeRelocate(position[0], position[1], 30, 30);
+            HelpMarker.create(item).withTitle("Corner").withDescription("A longer description. ".repeat(10));
+            target.getChildren().add(item);
+        }
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            for (double[] size : new double[][]{{800, 600}, {420, 360}, {140, 180}}) {
+                pane.resize(size[0], size[1]);
+                pane.requestLayout();
+                pane.layout();
+                Button previous = skin.pageButton("help-previous-page");
+                Button next = skin.pageButton("help-next-page");
+                while (!previous.isDisabled()) {
+                    previous.fire();
+                    pane.layout();
+                }
+                int count = 0;
+                do {
+                    ImageView image = skin.imageView();
+                    assertPadded(pane, new BoundingBox(image.getLayoutX(), image.getLayoutY(),
+                            image.getFitWidth(), image.getFitHeight()));
+                    assertPadded(pane, image.getBoundsInParent());
+                    if (size[0] == 140) {
+                        assertTrue("The screenshot must shrink to leave room for marker handles",
+                                image.getFitWidth() <= 77);
+                    }
+                    for (Node node : skin.visibleHelpNodes()) {
+                        assertPadded(pane, node.getBoundsInParent());
+                    }
+                    count += skin.visibleTextPanes().size();
+                    if (next.isDisabled()) {
+                        break;
+                    }
+                    next.fire();
+                    pane.layout();
+                } while (count <= 4);
+                assertEquals("Every marker must remain reachable", 4, count);
+            }
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void helpContentReturnsAfterViewBecomesTooSmall() {
+        StackPane target = new StackPane();
+        HelpMarker.create(target).withTitle("Help");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            pane.resize(35, 35);
+            pane.layout();
+            assertFalse("The screenshot must be hidden when there is no padded area", skin.imageView().isVisible());
+            assertTrue("Markers must be hidden when there is no padded area", skin.visibleHelpNodes().isEmpty());
+            pane.resize(63, 180);
+            pane.layout();
+            assertFalse("The screenshot needs space beyond the marker handle", skin.imageView().isVisible());
+            pane.resize(800, 600);
+            pane.layout();
+            assertTrue("The screenshot must return after resizing", skin.imageView().isVisible());
+            assertEquals("The marker must return after resizing", 1, skin.visibleTextPanes().size());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void paginatedHelpHidesWhenNavigationCannotFit() {
+        StackPane target = new StackPane();
+        for (int i = 0; i < 2; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i);
+            target.getChildren().add(item);
+        }
+
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            pane.resize(85, 180);
+            pane.layout();
+            assertFalse("The screenshot must be hidden if navigation cannot fit", skin.imageView().isVisible());
+            assertTrue("No help content should be shown without working navigation", skin.visibleHelpNodes().isEmpty());
+            pane.resize(140, 180);
+            pane.layout();
+            assertTrue(skin.imageView().isVisible());
+            assertTrue(skin.pageButton("help-next-page").getParent().isVisible());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void resizingDuringMarkerAnimationDoesNotLeaveRestoredHelpTransparent() {
+        StackPane target = new StackPane();
+        HelpMarker.create(target).withTitle("Help");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline snapshot = (Timeline) skin.activeAnimation();
+            snapshot.stop();
+            snapshot.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            ParallelTransition markers = (ParallelTransition) skin.activeAnimation();
+            markers.stop();
+            pane.resize(35, 35);
+            pane.layout();
+            markers.getOnFinished().handle(new ActionEvent());
+            pane.resize(800, 600);
+            pane.layout();
+            assertEquals(1, skin.markerViews().get(0).getOpacity(), 0);
+            assertEquals(1, skin.markerPath().getOpacity(), 0);
+            assertEquals(1, skin.textPane().getOpacity(), 0);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void resizeDuringSnapshotAnimationHidesAndRestoresScreenshot() {
+        StackPane target = new StackPane();
+        HelpMarker.create(target).withTitle("Help");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            assertEquals(Animation.Status.RUNNING, skin.activeAnimation().getStatus());
+            assertPadded(pane, skin.imageView().getBoundsInParent());
+            pane.resize(35, 35);
+            pane.layout();
+            assertFalse(skin.imageView().isVisible());
+            pane.resize(800, 600);
+            pane.layout();
+            assertTrue(skin.imageView().isVisible());
+            pane.hideHelp();
+        });
+    }
+
+    private static void assertPadded(ContextHelpView pane, Bounds bounds) {
+        assertTrue("Left padding: " + bounds, bounds.getMinX() >= 19.99);
+        assertTrue("Top padding: " + bounds, bounds.getMinY() >= 19.99);
+        assertTrue("Right padding: " + bounds, bounds.getMaxX() <= pane.getWidth() - 19.99);
+        assertTrue("Bottom padding: " + bounds, bounds.getMaxY() <= pane.getHeight() - 19.99);
     }
 
     @Test
@@ -1091,6 +1263,15 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             return getChildren().stream()
                     .filter(node -> node.getStyleClass().contains("text-scroll-pane") && node.isVisible())
                     .map(node -> (ScrollPane) node).collect(Collectors.toList());
+        }
+
+        List<Node> visibleHelpNodes() {
+            return getChildren().stream()
+                    .filter(Node::isVisible)
+                    .filter(node -> node instanceof MarkerView || node instanceof Path
+                            || node.getStyleClass().contains("text-scroll-pane")
+                            || node.getStyleClass().contains("help-page-controls"))
+                    .collect(Collectors.toList());
         }
 
         Button pageButton(String styleClass) {
