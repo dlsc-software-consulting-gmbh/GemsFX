@@ -1,0 +1,46 @@
+.context-help-view .snapshot {
+    -fx-effect: dropshadow(gaussian, #123456, 8, 0, 0, 0);
+}
+
+.context-help-view .text-box .description {
+    -fx-max-width: 90;
+    -fx-text-fill: #3498db;
+}
+
+.context-help-view .text-box .title {
+    -fx-background-color: #145678;
+}
+
+.context-help-view .marker-view {
+    -fx-pref-width: 36;
+    -fx-pref-height: 30;
+    -fx-background-color: #123456;
+}
+
+.context-help-view .marker-line {
+    -fx-stroke: #145678;
+    -fx-stroke-width: 5;
+}
+
+.context-help-view .help-page-controls {
+    -fx-min-height: 115;
+}
+
+.context-help-view .help-page-dot {
+    -fx-min-width: 40;
+    -fx-pref-width: 40;
+    -fx-min-height: 90;
+    -fx-pref-height: 90;
+}
+
+.context-help-view .help-page-dot:selected {
+    -fx-min-width: 55;
+    -fx-pref-width: 55;
+    -fx-min-height: 130;
+    -fx-pref-height: 130;
+}
+
+.context-help-view .help-page-arrow {
+    -fx-min-height: 64;
+    -fx-pref-height: 64;
+}

@@ -20,7 +20,6 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
-import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.SnapshotParameters;
@@ -75,9 +74,8 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     private static final PseudoClass ALIGNED_DESCRIPTION = PseudoClass.getPseudoClass("aligned-description");
     private static final PseudoClass CLICKABLE = PseudoClass.getPseudoClass("clickable");
     private static final int MAX_PAGE_DOTS = 7;
-    private static final double PAGE_DOT_WIDTH = 24;
     private static final double CONTENT_PADDING = 20;
-    private static final double PAGE_AREA_HEIGHT = 45;
+    private static final double MIN_PAGE_AREA_HEIGHT = 45;
 
     private final ImageView imageView;
     private final StackPane background;
@@ -116,14 +114,16 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         super(control);
 
         imageView = new ImageView();
+        imageView.getStyleClass().add("snapshot");
         imageView.setManaged(false);
         clipToContent(imageView);
         StackPane.setAlignment(imageView, Pos.CENTER_LEFT);
 
         Reflection reflection = new Reflection();
-        reflection.setFraction(.45);
-        reflection.setTopOffset(20);
-        reflection.setTopOpacity(.25);
+        reflection.fractionProperty().bind(control.reflectionFractionProperty());
+        reflection.topOffsetProperty().bind(control.reflectionTopOffsetProperty());
+        reflection.topOpacityProperty().bind(control.reflectionTopOpacityProperty());
+        reflection.bottomOpacityProperty().bind(control.reflectionBottomOpacityProperty());
         imageView.setEffect(reflection);
 
         background = new StackPane();
@@ -143,15 +143,26 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         nextPage.setTooltip(new Tooltip(nextText));
         pageText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.page", "Page {0} of {1}");
         currentPageText = BundleType.CONTEXT_HELP_VIEW.getString("accessible.text.current-page", "Current page, {0} of {1}");
-        pageDots = new HBox(2);
+        pageDots = new HBox();
         pageDots.getStyleClass().add("help-page-dots");
         pageDots.setAlignment(Pos.CENTER);
-        pageControls = new HBox(6, previousPage, pageDots, nextPage);
+        Button sampleDot = createPageDot(0);
+        sampleDot.pseudoClassStateChanged(SELECTED, true);
+        pageDots.getChildren().add(sampleDot);
+        pageControls = new HBox(previousPage, pageDots, nextPage);
         pageControls.getStyleClass().add("help-page-controls");
         pageControls.setAlignment(Pos.CENTER);
         pageControls.setManaged(false);
         pageControls.setVisible(false);
         clipToContent(pageControls);
+        observePageSize(previousPage);
+        observePageSize(nextPage);
+        observePageSize(pageDots);
+        observePageSize(pageControls);
+        pageDots.spacingProperty().addListener(it -> control.requestLayout());
+        pageControls.spacingProperty().addListener(it -> control.requestLayout());
+        previousPage.getGraphic().layoutBoundsProperty().addListener(it -> control.requestLayout());
+        nextPage.getGraphic().layoutBoundsProperty().addListener(it -> control.requestLayout());
         previousPage.setOnAction(evt -> changePage(currentPage - 1));
         nextPage.setOnAction(evt -> changePage(currentPage + 1));
         getChildren().addAll(background, imageView, pageControls);
@@ -194,16 +205,17 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         int snapshotWidth = (int) layoutBounds.getWidth();
         int snapshotHeight = (int) layoutBounds.getHeight();
         boolean wrapped = getSkinnable().isWrapped();
+        Insets insets = wrapped ? nonNegativeInsets(getSkinnable().getWrapInsets()) : Insets.EMPTY;
 
         if (wrapped) {
-            snapshotWidth += 60;
-            snapshotHeight += 60;
+            snapshotWidth += (int) Math.ceil(insets.getLeft() + insets.getRight());
+            snapshotHeight += (int) Math.ceil(insets.getTop() + insets.getBottom());
         }
 
         WritableImage writableImage = new WritableImage(snapshotWidth, snapshotHeight);
         SnapshotParameters parameters = new SnapshotParameters();
         if (wrapped) {
-            parameters.setTransform(new Translate(20, 20));
+            parameters.setTransform(new Translate(insets.getLeft(), insets.getTop()));
             parameters.setFill(getSkinnable().getWrapPaint());
         } else {
             parameters.setFill(Color.TRANSPARENT);
@@ -238,7 +250,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             }
 
             ParallelTransition parallelTransition = new ParallelTransition();
-            addMarkers(helpTargetNode, helpTargetNode, wrapped, parallelTransition);
+            addMarkers(helpTargetNode, helpTargetNode, insets, parallelTransition);
             getSkinnable().requestLayout();
             activeAnimation = parallelTransition;
             parallelTransition.setOnFinished(event -> {
@@ -251,26 +263,26 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         timeline.play();
     }
 
-    private void addMarkers(Node target, Node node, boolean wrapped, ParallelTransition transition) {
+    private void addMarkers(Node target, Node node, Insets insets, ParallelTransition transition) {
         if (node.hasProperties()) {
             Object value = node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY);
             if (value instanceof HelpMarker) {
-                transition.getChildren().add(createMarker(target, node, (HelpMarker) value, wrapped));
+                transition.getChildren().add(createMarker(target, node, (HelpMarker) value, insets));
             }
         }
         if (node instanceof Parent) {
             for (Node child : ((Parent) node).getChildrenUnmodifiable()) {
-                addMarkers(target, child, wrapped, transition);
+                addMarkers(target, child, insets, transition);
             }
         }
     }
 
-    Animation createMarker(Node targetNode, Node node, HelpMarker marker, boolean wrapped) {
+    Animation createMarker(Node targetNode, Node node, HelpMarker marker, Insets insets) {
         Timeline markerTimeline = new Timeline();
 
         Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
         MarkerView markerView = new MarkerView(marker, targetBounds,
-                node.localToScene(node.getLayoutBounds()), wrapped);
+                node.localToScene(node.getLayoutBounds()), insets);
         clipToContent(markerView);
         markerView.installInteraction(getSkinnable(), node);
         Path markerLine = new Path();
@@ -285,7 +297,6 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
         Label descriptionLabel = new Label();
         descriptionLabel.textProperty().bind(marker.descriptionProperty());
-        descriptionLabel.setMaxWidth(200);
         descriptionLabel.setWrapText(true);
         descriptionLabel.setMinHeight(Region.USE_PREF_SIZE);
         descriptionLabel.getStyleClass().add("description");
@@ -309,7 +320,6 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         linkLabel.setGraphic(new FontIcon(MaterialDesign.MDI_OPEN_IN_NEW));
         linkLabel.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         linkLabel.getStyleClass().add("link-icon");
-        linkLabel.setCursor(Cursor.HAND);
         linkLabel.visibleProperty().bind(url.isNotNull());
         linkLabel.managedProperty().bind(linkLabel.visibleProperty());
         linkLabel.setOnMouseClicked(evt -> {
@@ -325,8 +335,11 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         textBox.getChildren().add(linkLabel);
 
         ContextHelpView control = getSkinnable();
+        markerLine.strokeWidthProperty().addListener(it -> control.requestLayout());
         titleLabel.textProperty().addListener(it -> control.requestLayout());
+        titleLabel.fontProperty().addListener(it -> control.requestLayout());
         descriptionLabel.textProperty().addListener(it -> control.requestLayout());
+        descriptionLabel.fontProperty().addListener(it -> control.requestLayout());
         linkLabel.visibleProperty().addListener(it -> control.requestLayout());
 
         markerLine.getStyleClass().add("marker-line");
@@ -417,6 +430,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             return;
         }
 
+        pageControls.applyCss();
         if (!hasMarkerSpace()) {
             hideContent();
             return;
@@ -495,12 +509,12 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             double availableWidth = getSkinnable().getWidth() - leftPadding() - rightPadding();
             updatePageDots(availableWidth);
             pageControls.applyCss();
-            double controlsWidth = pageControls.prefWidth(-1);
+            double controlsWidth = Math.max(pageControls.minWidth(-1), pageControls.prefWidth(-1));
             if (controlsWidth > availableWidth) {
                 hideContent();
                 return;
             }
-            double controlsHeight = Math.min(PAGE_AREA_HEIGHT, pageControls.prefHeight(controlsWidth));
+            double controlsHeight = pageControlsHeight();
             pageControls.resizeRelocate(leftPadding() + (availableWidth - controlsWidth) / 2,
                     getSkinnable().getHeight() - bottomPadding() - controlsHeight,
                     controlsWidth, controlsHeight);
@@ -554,43 +568,74 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     }
 
     private void updatePageDots(double width) {
+        if (pageDots.getChildren().isEmpty()) {
+            pageDots.getChildren().add(createPageDot(0));
+            dotWindowStart = -1;
+        }
+        pageDots.applyCss();
+        double dotWidth = pageDots.getChildren().stream().map(Region.class::cast)
+                .mapToDouble(dot -> Math.max(dot.minWidth(-1), dot.prefWidth(-1))).max().orElse(1);
         Insets insets = pageControls.getInsets();
         double remaining = width - insets.getLeft() - insets.getRight()
                 - previousPage.prefWidth(-1) - nextPage.prefWidth(-1) - 2 * pageControls.getSpacing();
         int count = Math.min(pageCount, Math.min(MAX_PAGE_DOTS,
-                Math.max(1, (int) ((remaining + pageDots.getSpacing()) / (PAGE_DOT_WIDTH + pageDots.getSpacing())))));
-        int start = Math.max(0, Math.min(currentPage - count / 2, pageCount - count));
-        if (start != dotWindowStart || count != dotWindowSize || pageCount != dotsPageCount) {
-            boolean restoreFocus = pageDots.getChildren().stream().anyMatch(Node::isFocused);
-            pageDots.getChildren().clear();
-            for (int i = start; i < start + count; i++) {
-                final int page = i;
-                Button dot = new Button();
-                dot.getStyleClass().add("help-page-dot");
-                Region graphic = new Region();
-                graphic.getStyleClass().add("dot");
-                dot.setGraphic(graphic);
-                dot.setOnAction(evt -> changePage(page));
-                pageDots.getChildren().add(dot);
+                Math.max(1, (int) ((remaining + pageDots.getSpacing()) / (dotWidth + pageDots.getSpacing())))));
+        while (true) {
+            int start = Math.max(0, Math.min(currentPage - count / 2, pageCount - count));
+            if (start != dotWindowStart || count != dotWindowSize || pageCount != dotsPageCount) {
+                boolean restoreFocus = pageDots.getChildren().stream().anyMatch(Node::isFocused);
+                pageDots.getChildren().clear();
+                for (int i = start; i < start + count; i++) {
+                    pageDots.getChildren().add(createPageDot(i));
+                }
+                dotWindowStart = start;
+                dotWindowSize = count;
+                dotsPageCount = pageCount;
+                if (restoreFocus) {
+                    pageDots.getChildren().get(currentPage - start).requestFocus();
+                }
             }
-            dotWindowStart = start;
-            dotWindowSize = count;
-            dotsPageCount = pageCount;
-            if (restoreFocus) {
-                pageDots.getChildren().get(currentPage - start).requestFocus();
+            for (int i = 0; i < pageDots.getChildren().size(); i++) {
+                Button dot = (Button) pageDots.getChildren().get(i);
+                int page = start + i;
+                boolean selected = page == currentPage;
+                dot.pseudoClassStateChanged(SELECTED, selected);
+                String text = MessageFormat.format(selected ? currentPageText : pageText, page + 1, pageCount);
+                if (!text.equals(dot.getAccessibleText())) {
+                    dot.setAccessibleText(text);
+                    dot.setTooltip(new Tooltip(text));
+                }
             }
+            pageControls.applyCss();
+            if (count == 1 || Math.max(pageControls.minWidth(-1), pageControls.prefWidth(-1)) <= width) {
+                break;
+            }
+            count--;
         }
-        for (int i = 0; i < pageDots.getChildren().size(); i++) {
-            Button dot = (Button) pageDots.getChildren().get(i);
-            int page = start + i;
-            boolean selected = page == currentPage;
-            dot.pseudoClassStateChanged(SELECTED, selected);
-            String text = MessageFormat.format(selected ? currentPageText : pageText, page + 1, pageCount);
-            if (!text.equals(dot.getAccessibleText())) {
-                dot.setAccessibleText(text);
-                dot.setTooltip(new Tooltip(text));
-            }
-        }
+    }
+
+    private Button createPageDot(int page) {
+        Button dot = new Button();
+        dot.getStyleClass().add("help-page-dot");
+        observePageSize(dot);
+        Region graphic = new Region();
+        graphic.getStyleClass().add("dot");
+        observePageSize(graphic);
+        dot.setGraphic(graphic);
+        dot.setOnAction(evt -> changePage(page));
+        return dot;
+    }
+
+    private void observePageSize(Region region) {
+        ContextHelpView control = getSkinnable();
+        InvalidationListener listener = it -> control.requestLayout();
+        region.minWidthProperty().addListener(listener);
+        region.prefWidthProperty().addListener(listener);
+        region.maxWidthProperty().addListener(listener);
+        region.minHeightProperty().addListener(listener);
+        region.prefHeightProperty().addListener(listener);
+        region.maxHeightProperty().addListener(listener);
+        region.paddingProperty().addListener(listener);
     }
 
     private static void setRoute(Path path, List<Point2D> route) {
@@ -653,8 +698,10 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         double markerWidth = markerLineMap.keySet().stream().mapToDouble(view -> view.prefWidth(-1)).max().orElse(20);
         double markerHeight = markerLineMap.keySet().stream().mapToDouble(view -> view.prefHeight(-1)).max().orElse(20);
         Insets insets = getSkinnable().getInsets();
-        double preferredWidth = (getSkinnable().getWidth() - insets.getLeft() - insets.getRight()) * .65;
-        double preferredHeight = (getSkinnable().getHeight() - insets.getTop() - insets.getBottom()) * .65;
+        double requestedScale = getSkinnable().getSnapshotScale();
+        double preferredScale = Double.isFinite(requestedScale) ? Math.max(.01, Math.min(1, requestedScale)) : .65;
+        double preferredWidth = (getSkinnable().getWidth() - insets.getLeft() - insets.getRight()) * preferredScale;
+        double preferredHeight = (getSkinnable().getHeight() - insets.getTop() - insets.getBottom()) * preferredScale;
         double scaleX = Math.max(0, Math.min(preferredWidth, contentWidth - markerWidth)) / imageView.getImage().getWidth();
         double scaleY = Math.max(0, Math.min(preferredHeight, contentHeight - markerHeight)) / imageView.getImage().getHeight();
 
@@ -722,7 +769,19 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
     private double layoutHeight() {
         return Math.max(0, getSkinnable().getHeight() - layoutTop() - bottomPadding()
-                - strokePadding() - PAGE_AREA_HEIGHT);
+                - strokePadding() - Math.max(MIN_PAGE_AREA_HEIGHT, pageControlsHeight()));
+    }
+
+    private double pageControlsHeight() {
+        return Math.max(pageControls.minHeight(-1), pageControls.prefHeight(-1));
+    }
+
+    private static Insets nonNegativeInsets(Insets insets) {
+        if (insets == null) {
+            return Insets.EMPTY;
+        }
+        return new Insets(Math.max(0, insets.getTop()), Math.max(0, insets.getRight()),
+                Math.max(0, insets.getBottom()), Math.max(0, insets.getLeft()));
     }
 
     static class MarkerView extends Region {
@@ -730,14 +789,14 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         private final HelpMarker marker;
         private final Bounds targetBounds;
         private final Bounds nodeBounds;
-        private final boolean wrapped;
+        private final Insets insets;
         private InvalidationListener callbackListener;
 
-        MarkerView(HelpMarker marker, Bounds targetBounds, Bounds nodeBounds, boolean wrapped) {
+        MarkerView(HelpMarker marker, Bounds targetBounds, Bounds nodeBounds, Insets insets) {
             this.marker = marker;
             this.targetBounds = targetBounds;
             this.nodeBounds = nodeBounds;
-            this.wrapped = wrapped;
+            this.insets = insets;
             getStyleClass().add("marker-view");
         }
 
@@ -759,12 +818,12 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
         double getRelativeX(double scale) {
             return (nodeBounds.getMinX() - targetBounds.getMinX()
-                    + (wrapped ? 20 : 0) + nodeBounds.getWidth() / 2) * scale;
+                    + insets.getLeft() + nodeBounds.getWidth() / 2) * scale;
         }
 
         double getRelativeY(double scale) {
             return (nodeBounds.getMinY() - targetBounds.getMinY()
-                    + (wrapped ? 20 : 0) + nodeBounds.getHeight() / 2) * scale;
+                    + insets.getTop() + nodeBounds.getHeight() / 2) * scale;
         }
     }
 }

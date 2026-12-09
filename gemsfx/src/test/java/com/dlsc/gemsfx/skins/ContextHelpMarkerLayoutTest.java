@@ -125,7 +125,7 @@ public class ContextHelpMarkerLayoutTest extends FxTestBase {
 
     private static ContextHelpMarkerLayout.Item item(double x, double y) {
         ContextHelpViewSkin.MarkerView view = new ContextHelpViewSkin.MarkerView(new HelpMarker(),
-                new BoundingBox(0, 0, 300, 200), new BoundingBox(x, y, 0, 0), false);
+                new BoundingBox(0, 0, 300, 200), new BoundingBox(x, y, 0, 0), javafx.geometry.Insets.EMPTY);
         view.setPrefSize(20, 20);
         return new ContextHelpMarkerLayout.Item(view, new Point2D(x, y), 70, 30);
     }

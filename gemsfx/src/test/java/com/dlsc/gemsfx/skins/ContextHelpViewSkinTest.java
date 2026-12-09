@@ -7,10 +7,12 @@ import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
 import javafx.animation.ParallelTransition;
 import javafx.animation.Timeline;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -18,6 +20,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.effect.Reflection;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -55,7 +59,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
     public void wrappedSnapshotPaddingIsIncludedInMarkerLocation() {
         HelpMarker marker = new HelpMarker();
         ContextHelpViewSkin.MarkerView markerView = new ContextHelpViewSkin.MarkerView(
-                marker, new BoundingBox(10, 20, 100, 100), new BoundingBox(15, 27, 10, 10), true);
+                marker, new BoundingBox(10, 20, 100, 100), new BoundingBox(15, 27, 10, 10), new Insets(20, 40, 40, 20));
 
         assertEquals(30, markerView.getRelativeX(1), 0);
         assertEquals(32, markerView.getRelativeY(1), 0);
@@ -76,8 +80,8 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         ContextHelpView control = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(control));
         HelpMarker marker = new HelpMarker();
-        Timeline firstAnimation = (Timeline) invoke(() -> skin.createMarker(target, first, marker, false));
-        Timeline secondAnimation = (Timeline) invoke(() -> skin.createMarker(target, second, marker, false));
+        Timeline firstAnimation = (Timeline) invoke(() -> skin.createMarker(target, first, marker, Insets.EMPTY));
+        Timeline secondAnimation = (Timeline) invoke(() -> skin.createMarker(target, second, marker, Insets.EMPTY));
 
         assertEquals(2, skin.markerViewCount());
         assertEquals(Duration.millis(250), firstAnimation.getTotalDuration());
@@ -211,7 +215,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         runFx(() -> {
             pane.setVisible(true);
             pane.showHelp(target);
-            skin.createMarker(target, item, new HelpMarker(), false);
+            skin.createMarker(target, item, new HelpMarker(), Insets.EMPTY);
             assertEquals(1, skin.markerViewCount());
             pane.hideHelp();
             pane.requestLayout();
@@ -357,6 +361,207 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             ImageView imageView = skin.imageView();
             assertEquals((int) target.getLayoutBounds().getWidth() + 60, imageView.getImage().getWidth(), 0);
             assertEquals(Color.BLUE, imageView.getImage().getPixelReader().getColor(0, 0));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void cssControlsSnapshotWrappingScaleAndReflection() {
+        StackPane target = new StackPane();
+        HelpMarker marker = HelpMarker.create(target);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.setStyle("-fx-wrapped: true; -fx-wrap-paint: #123456;"
+                    + " -fx-wrap-insets: 5 10 15 20; -fx-snapshot-scale: 0.4;"
+                    + " -fx-reflection-fraction: 0.3; -fx-reflection-top-opacity: 0.6;"
+                    + " -fx-reflection-bottom-opacity: 0.2; -fx-reflection-top-offset: 7;");
+            pane.applyCss();
+            pane.showHelp(target);
+            ImageView image = skin.imageView();
+            pane.setWrapInsets(new Insets(100));
+            assertEquals(target.getWidth() + 30, image.getImage().getWidth(), 0);
+            assertEquals(target.getHeight() + 20, image.getImage().getHeight(), 0);
+            assertEquals(Color.web("#123456"), image.getImage().getPixelReader().getColor(0, 0));
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertTrue(skin.hasMarkerAt(marker, 20 + target.getWidth() / 2, 5 + target.getHeight() / 2));
+            assertEquals(320, image.getFitWidth(), .01);
+            Reflection reflection = (Reflection) image.getEffect();
+            assertEquals(.3, reflection.getFraction(), .001);
+            assertEquals(.6, reflection.getTopOpacity(), .001);
+            assertEquals(.2, reflection.getBottomOpacity(), .001);
+            assertEquals(7, reflection.getTopOffset(), .001);
+
+            pane.setStyle("-fx-snapshot-scale: 0.3; -fx-reflection-fraction: 0.1;");
+            pane.applyCss();
+            pane.layout();
+            assertEquals(240, image.getFitWidth(), .01);
+            assertEquals(.1, reflection.getFraction(), .001);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void cssSizedAnnotationsAndPageDotsFitWithinTheView() {
+        StackPane target = new StackPane();
+        target.setMaxWidth(200);
+        for (int i = 0; i < 12; i++) {
+            Region item = new Region();
+            item.setMaxSize(30, 30);
+            HelpMarker.create(item).withTitle("Marker " + i)
+                    .withDescription("Description with enough text to wrap.");
+            target.getChildren().add(item);
+            StackPane.setAlignment(item, Pos.BOTTOM_CENTER);
+        }
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        StackPane root = layout(new StackPane(target, pane));
+        runFx(() -> {
+            root.getScene().getStylesheets().add(getClass().getResource("context-help-custom.css").toExternalForm());
+            root.applyCss();
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.resize(250, 360);
+            pane.layout();
+            assertTrue("Styled pagination must remain usable", skin.pageButton("help-next-page").getParent().isVisible());
+            assertTrue("Styled dot widths must be considered", skin.pageDots().size() < 7);
+            assertPadded(pane, skin.pageButton("help-next-page").getParent().getBoundsInParent());
+            assertTrue("Styled page control height must be respected",
+                    skin.pageButton("help-next-page").getParent().getBoundsInParent().getHeight() >= 136);
+            VBox textBox = (VBox) skin.visibleTextPanes().get(0).getContent();
+            assertEquals(90, label(textBox, "description").getMaxWidth(), .01);
+            assertEquals(Color.web("#3498db"), label(textBox, "description").getTextFill());
+            assertEquals(Color.web("#145678"), label(textBox, "title").getBackground().getFills().get(0).getFill());
+            assertTrue("The snapshot effect must be replaceable", skin.imageView().getEffect() instanceof DropShadow);
+            assertEquals(Color.web("#145678"), skin.markerPath().getStroke());
+            assertEquals(5, skin.markerPath().getStrokeWidth(), .01);
+            assertEquals(36, skin.markerViews().get(0).getWidth(), .01);
+            assertEquals(30, skin.markerViews().get(0).getHeight(), .01);
+            assertEquals(Color.web("#123456"), skin.markerViews().get(0).getBackground().getFills().get(0).getFill());
+            for (Node node : skin.visibleHelpNodes()) {
+                assertPadded(pane, node.getBoundsInParent());
+                if (!node.getStyleClass().contains("help-page-controls")) {
+                    assertTrue("Annotations " + node.getBoundsInParent() + " must not overlap page controls "
+                                    + skin.pageButton("help-next-page").getParent().getBoundsInParent(),
+                            node.getBoundsInParent().getMaxY()
+                                    <= skin.pageButton("help-next-page").getParent().getBoundsInParent().getMinY());
+                }
+            }
+            skin.pageButton("help-next-page").fire();
+            pane.layout();
+            assertTrue("Selected-dot styling must not hide pagination",
+                    skin.pageButton("help-next-page").getParent().isVisible());
+            Button firstDot = skin.pageDots().get(0);
+            pane.requestLayout();
+            pane.layout();
+            assertSame("Unchanged styled pagination must retain its buttons", firstDot, skin.pageDots().get(0));
+            Button selectedDot = skin.pageDots().stream()
+                    .filter(dot -> dot.getPseudoClassStates().contains(PseudoClass.getPseudoClass("selected")))
+                    .findFirst().get();
+            selectedDot.setStyle("-fx-min-height: 160; -fx-pref-height: 160;");
+            selectedDot.applyCss();
+            pane.layout();
+            assertTrue("Changing dot size must relayout pagination",
+                    skin.pageButton("help-next-page").getParent().getBoundsInParent().getHeight() >= 166);
+            for (Node node : skin.visibleHelpNodes()) {
+                if (!node.getStyleClass().contains("help-page-controls")) {
+                    assertTrue("Markers must avoid resized page controls",
+                            node.getBoundsInParent().getMaxY()
+                                    <= skin.pageButton("help-next-page").getParent().getBoundsInParent().getMinY());
+                }
+            }
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void boundAndInvalidSnapshotScalesKeepLayoutUsable() {
+        StackPane target = new StackPane();
+        HelpMarker.create(target);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            SimpleDoubleProperty scale = new SimpleDoubleProperty(.5);
+            pane.snapshotScaleProperty().bind(scale);
+            pane.setStyle("-fx-snapshot-scale: 1;");
+            pane.applyCss();
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.layout();
+            assertEquals("CSS must not override a bound property", 400, skin.imageView().getFitWidth(), .01);
+            pane.snapshotScaleProperty().unbind();
+            pane.setSnapshotScale(Double.NaN);
+            pane.layout();
+            assertTrue("A non-finite scale must not corrupt snapshot geometry",
+                    Double.isFinite(skin.imageView().getFitWidth()) && skin.imageView().getFitWidth() > 0);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void changingConnectorStrokeInCssRelayoutsTheRoute() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(30, 30);
+        HelpMarker.create(item).withTitle("Help").withDescription("Description");
+        target.getChildren().add(item);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        StackPane root = layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            root.layout();
+            pane.layout();
+            skin.markerPath().setStyle("-fx-stroke-width: 12;");
+            skin.markerPath().applyCss();
+            pane.layout();
+            assertCornerStrokeAligned(skin);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void changingTitleFontInCssRelayoutsTheAnnotation() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        item.setMaxSize(30, 30);
+        HelpMarker.create(item).withTitle("Help label").withDescription("Description");
+        target.getChildren().add(item);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        StackPane root = layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            root.layout();
+            pane.layout();
+            Label title = label((VBox) skin.textPane().getContent(), "title");
+            double oldWidth = skin.textPane().getWidth();
+            title.setStyle("-fx-font-size: 30px;");
+            title.applyCss();
+            pane.layout();
+            assertTrue("The annotation must resize for the larger title", skin.textPane().getWidth() > oldWidth);
+            assertLineTouchesTitle(skin);
+            assertCornerStrokeAligned(skin);
             pane.hideHelp();
         });
     }

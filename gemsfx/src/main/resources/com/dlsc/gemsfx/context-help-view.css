@@ -30,6 +30,11 @@
     -fx-background-color: rgba(0, 0, 0, 0.65);
     -fx-background-radius: 20;
     -fx-padding: 3 4;
+    -fx-spacing: 6;
+}
+
+.context-help-view .help-page-dots {
+    -fx-spacing: 2;
 }
 
 .context-help-view .help-page-arrow,
@@ -102,6 +107,7 @@
 }
 
 .context-help-view .text-box .description {
+    -fx-max-width: 200;
     -fx-padding: 4 6 4 6;
     -fx-text-fill: white;
     -fx-font-style: italic;
@@ -113,6 +119,7 @@
 
 .context-help-view .text-box .link-icon {
     -fx-padding: 0 6 0 6;
+    -fx-cursor: hand;
 }
 
 .context-help-view .text-box .link-icon .ikonli-font-icon {
