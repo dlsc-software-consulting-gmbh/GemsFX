@@ -37,5 +37,4 @@ open module com.dlsc.gemsfx {
     exports com.dlsc.gemsfx.treeview.link;
     exports com.dlsc.gemsfx.gridtable;
     exports com.dlsc.gemsfx.paging;
-    exports com.dlsc.gemsfx.help;
 }

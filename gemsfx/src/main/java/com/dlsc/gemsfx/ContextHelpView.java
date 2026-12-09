@@ -1,4 +1,4 @@
-package com.dlsc.gemsfx.help;
+package com.dlsc.gemsfx;
 
 import com.dlsc.gemsfx.skins.ContextHelpViewSkin;
 import com.dlsc.gemsfx.util.AccessibilityUtil;
@@ -48,8 +48,7 @@ public class ContextHelpView extends Control {
     private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
     private final BooleanProperty wrapped = new SimpleBooleanProperty(this, "wrapped");
     private final ObjectProperty<Paint> wrapPaint = new SimpleObjectProperty<>(this, "wrapPaint", Color.WHITE);
-    private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked =
-            new SimpleObjectProperty<>(this, "onMarkerClicked");
+    private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked = new SimpleObjectProperty<>(this, "onMarkerClicked");
     private FadeTransition fadeTransition;
 
     /**

@@ -1,6 +1,6 @@
 package com.dlsc.gemsfx.demo;
 
-import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.ContextHelpView;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;

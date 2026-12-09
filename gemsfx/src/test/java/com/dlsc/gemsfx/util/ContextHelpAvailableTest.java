@@ -1,5 +1,6 @@
-package com.dlsc.gemsfx.help;
+package com.dlsc.gemsfx.util;
 
+import com.dlsc.gemsfx.ContextHelpView;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.layout.StackPane;

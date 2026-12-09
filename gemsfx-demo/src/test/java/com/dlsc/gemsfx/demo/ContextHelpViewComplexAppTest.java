@@ -1,7 +1,7 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.IntroductionOverlay;
-import com.dlsc.gemsfx.help.ContextHelpView;
+import com.dlsc.gemsfx.ContextHelpView;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -12,6 +12,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.Pane;
@@ -117,6 +118,97 @@ class ContextHelpViewComplexAppTest {
                 waitForMarkers.setCycleCount(400);
                 waitForMarkers.setOnFinished(event -> {
                     finished.completeExceptionally(new AssertionError("Help markers did not appear"));
+                    stage.hide();
+                });
+                waitForMarkers.play();
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void eachTabShowsItsOwnContextHelp() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new ContextHelpViewComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                TabPane tabs = (TabPane) root.lookup("#context-help-tabs");
+                assertNotNull(tabs);
+                assertEquals(3, tabs.getTabs().size());
+                assertSame(root.lookup("#editor-client"), tabs.getTabs().get(0).getContent());
+                ContextHelpView help = (ContextHelpView) root.lookup(".context-help-view");
+                Button showHelp = (Button) root.lookup("#show-help");
+                String[] expectedTitles = {"Project name", "Tasks"};
+                int[] index = {1};
+                tabs.getSelectionModel().select(index[0]);
+                root.applyCss();
+                root.layout();
+                showHelp.fire();
+                assertSame(tabs.getTabs().get(index[0]).getContent(), help.getHelpTarget());
+
+                Timeline waitForMarkers = new Timeline();
+                waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
+                    if (help.lookupAll(".marker-view").isEmpty()) {
+                        return;
+                    }
+                    try {
+                        help.requestLayout();
+                        help.layout();
+                        String expectedTitle = expectedTitles[index[0] - 1];
+                        assertTrue(help.lookupAll(".text-scroll-pane").stream()
+                                .filter(Node::isVisible)
+                                .map(ScrollPane.class::cast)
+                                .map(scroll -> (Label) ((VBox) scroll.getContent()).getChildren().get(0))
+                                .anyMatch(label -> expectedTitle.equals(label.getText())),
+                                "The selected tab's help should show " + expectedTitle);
+                        if (index[0] == 1) {
+                            help.hideHelp();
+                            index[0] = 2;
+                            tabs.getSelectionModel().select(index[0]);
+                            root.applyCss();
+                            root.layout();
+                            showHelp.fire();
+                            assertSame(tabs.getTabs().get(index[0]).getContent(), help.getHelpTarget());
+                        } else {
+                            waitForMarkers.stop();
+                            Node tasks = ((Parent) tabs.getTabs().get(2).getContent()).lookup("#task-list");
+                            Node markerView = markerViewForTitle(help, expectedTitle);
+                            markerView.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1,
+                                    MouseButton.PRIMARY, 1, false, false, false, false,
+                                    false, false, false, false, false, false, null));
+                            IntroductionOverlay overlay = (IntroductionOverlay) root.lookup(".introduction-overlay");
+                            assertTrue(overlay.isVisible());
+                            assertNull(help.getHelpTarget());
+                            root.applyCss();
+                            root.layout();
+                            overlay.layout();
+                            Node highlight = overlay.lookup(".introduction-highlight");
+                            Bounds actual = highlight.localToScene(highlight.getBoundsInLocal());
+                            Bounds target = tasks.localToScene(tasks.getBoundsInLocal());
+                            assertEquals(target.getMinX() - 3, actual.getMinX(), 1);
+                            assertEquals(target.getMinY() - 3, actual.getMinY(), 1);
+                            assertEquals(target.getMaxX() + 3, actual.getMaxX(), 1);
+                            assertEquals(target.getMaxY() + 3, actual.getMaxY(), 1);
+                            overlay.dismiss();
+                            finished.complete(null);
+                            help.hideHelp();
+                            stage.hide();
+                        }
+                    } catch (Throwable ex) {
+                        waitForMarkers.stop();
+                        finished.completeExceptionally(ex);
+                        help.hideHelp();
+                        stage.hide();
+                    }
+                }));
+                waitForMarkers.setCycleCount(400);
+                waitForMarkers.setOnFinished(event -> {
+                    finished.completeExceptionally(new AssertionError("Tab help markers did not appear"));
                     stage.hide();
                 });
                 waitForMarkers.play();

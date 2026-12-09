@@ -1,14 +1,20 @@
 package com.dlsc.gemsfx.demo;
 
 import com.dlsc.gemsfx.IntroductionOverlay;
-import com.dlsc.gemsfx.help.ContextHelpView;
-import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
+import com.dlsc.gemsfx.ContextHelpView;
+import com.dlsc.gemsfx.ContextHelpView.HelpMarker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -21,7 +27,7 @@ import java.time.LocalDate;
 import java.util.Locale;
 
 /**
- * Demonstrates help markers throughout a crowded editor interface.
+ * Demonstrates context help for several application views.
  */
 public class ContextHelpViewComplexApp extends GemApplication {
 
@@ -91,7 +97,13 @@ public class ContextHelpViewComplexApp extends GemApplication {
         BorderPane client = new BorderPane(editor, toolbar, right, new VBox(bottom, statusBar), left);
         client.setStyle("-fx-background-color: white;");
         client.setId("editor-client");
-        VBox.setVgrow(client, Priority.ALWAYS);
+        TabPane tabs = new TabPane(
+                new Tab("Editor", client),
+                new Tab("Project settings", createProjectSettings()),
+                new Tab("Tasks", createTasks()));
+        tabs.setId("context-help-tabs");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
 
         ContextHelpView contextHelpView = new ContextHelpView();
         IntroductionOverlay introduction = new IntroductionOverlay();
@@ -103,15 +115,89 @@ public class ContextHelpViewComplexApp extends GemApplication {
         });
         Button showHelp = new Button("Show help");
         showHelp.setId("show-help");
-        showHelp.setOnAction(event -> contextHelpView.showHelp(client));
+        showHelp.setOnAction(event -> contextHelpView.showHelp(tabs.getSelectionModel().getSelectedItem().getContent()));
         HBox controls = new HBox(12, showHelp);
         controls.setAlignment(Pos.CENTER_RIGHT);
         controls.setPadding(new Insets(10));
 
-        StackPane root = new StackPane(new VBox(controls, client), contextHelpView, introduction);
+        StackPane root = new StackPane(new VBox(controls, tabs), contextHelpView, introduction);
         stage.setTitle("Context Help View - Complex Editor");
         stage.setScene(new Scene(root, 1100, 700));
         stage.show();
+    }
+
+    private static VBox createProjectSettings() {
+        TextField name = new TextField("Website redesign");
+        HelpMarker.create(name).withTitle("Project name")
+                .withDescription("Choose a name for this project.");
+
+        TextField owner = new TextField("Alex Morgan");
+        HelpMarker.create(owner).withTitle("Project owner")
+                .withDescription("Identify the person responsible for the project.");
+
+        ComboBox<String> priority = new ComboBox<>();
+        priority.getItems().addAll("Low", "Normal", "High");
+        priority.setValue("Normal");
+        HelpMarker.create(priority).withTitle("Priority")
+                .withDescription("Set the priority used to organize this project.");
+
+        CheckBox notifications = new CheckBox("Send project notifications");
+        notifications.setSelected(true);
+        HelpMarker.create(notifications).withTitle("Notifications")
+                .withDescription("Choose whether this project sends notifications.");
+
+        Label status = new Label("Changes have not been saved.");
+        Button save = new Button("Save settings");
+        save.setOnAction(event -> status.setText("Settings saved."));
+        HelpMarker.create(save).withTitle("Save settings")
+                .withDescription("Save the current project settings.");
+
+        VBox settings = new VBox(10, new Label("Project name"), name, new Label("Project owner"), owner,
+                new Label("Priority"), priority, notifications, save, status);
+        settings.setPadding(new Insets(20));
+        settings.setStyle("-fx-background-color: white;");
+        return settings;
+    }
+
+    private static VBox createTasks() {
+        ListView<String> tasks = new ListView<>();
+        tasks.setId("task-list");
+        tasks.getItems().addAll("Draft the project brief", "Review the design", "Plan the launch");
+        HelpMarker.create(tasks).withTitle("Tasks")
+                .withDescription("Select a task to review or complete.");
+        VBox.setVgrow(tasks, Priority.ALWAYS);
+
+        TextField newTask = new TextField();
+        newTask.setPromptText("New task");
+        HelpMarker.create(newTask).withTitle("New task")
+                .withDescription("Enter the name of a task to add.");
+        HBox.setHgrow(newTask, Priority.ALWAYS);
+
+        Button add = new Button("Add task");
+        add.setOnAction(event -> {
+            String text = newTask.getText().trim();
+            if (!text.isEmpty()) {
+                tasks.getItems().add(text);
+                newTask.clear();
+            }
+        });
+        HelpMarker.create(add).withTitle("Add task")
+                .withDescription("Add the entered task to the list.");
+
+        Button complete = new Button("Complete task");
+        complete.setOnAction(event -> {
+            String selected = tasks.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                tasks.getItems().remove(selected);
+            }
+        });
+        HelpMarker.create(complete).withTitle("Complete task")
+                .withDescription("Remove the selected task from the list.");
+
+        VBox content = new VBox(10, new Label("Project tasks"), tasks, new HBox(8, newTask, add, complete));
+        content.setPadding(new Insets(20));
+        content.setStyle("-fx-background-color: white;");
+        return content;
     }
 
     private static Button action(String title, String description, Runnable runnable) {

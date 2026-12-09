@@ -1,6 +1,5 @@
-package com.dlsc.gemsfx.help;
+package com.dlsc.gemsfx;
 
-import com.dlsc.gemsfx.FxTestBase;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.scene.AccessibleRole;

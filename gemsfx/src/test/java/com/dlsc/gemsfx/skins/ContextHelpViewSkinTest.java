@@ -1,8 +1,8 @@
 package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.FxTestBase;
-import com.dlsc.gemsfx.help.ContextHelpView;
-import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
+import com.dlsc.gemsfx.ContextHelpView;
+import com.dlsc.gemsfx.ContextHelpView.HelpMarker;
 import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.Animation;
 import javafx.animation.ParallelTransition;

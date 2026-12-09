@@ -1,7 +1,7 @@
 package com.dlsc.gemsfx.skins;
 
 import com.dlsc.gemsfx.FxTestBase;
-import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
+import com.dlsc.gemsfx.ContextHelpView.HelpMarker;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;

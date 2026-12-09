@@ -1,8 +1,8 @@
 package com.dlsc.gemsfx.demo;
 
-import com.dlsc.gemsfx.help.ContextHelpAvailable;
-import com.dlsc.gemsfx.help.ContextHelpView;
-import com.dlsc.gemsfx.help.ContextHelpView.HelpMarker;
+import com.dlsc.gemsfx.util.ContextHelpAvailable;
+import com.dlsc.gemsfx.ContextHelpView;
+import com.dlsc.gemsfx.ContextHelpView.HelpMarker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
