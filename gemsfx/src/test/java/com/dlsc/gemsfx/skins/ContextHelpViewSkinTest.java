@@ -20,6 +20,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.effect.Reflection;
 import javafx.scene.image.ImageView;
@@ -34,6 +36,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import org.junit.Test;
 
@@ -270,6 +273,263 @@ public class ContextHelpViewSkinTest extends FxTestBase {
     }
 
     @Test
+    public void hiddenAndTransparentSubtreesDoNotContributeMarkers() {
+        StackPane target = new StackPane();
+        Region visible = new Region();
+        HelpMarker visibleMarker = HelpMarker.create(visible);
+        Region hiddenChild = new Region();
+        HelpMarker hiddenMarker = HelpMarker.create(hiddenChild);
+        StackPane hiddenParent = new StackPane(hiddenChild);
+        hiddenParent.setVisible(false);
+        Region transparentChild = new Region();
+        HelpMarker transparentMarker = HelpMarker.create(transparentChild);
+        StackPane transparentParent = new StackPane(transparentChild);
+        transparentParent.setOpacity(0);
+        target.getChildren().addAll(visible, hiddenParent, transparentParent);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(visibleMarker));
+            assertEquals(0, skin.markerCountFor(hiddenMarker));
+            assertEquals(0, skin.markerCountFor(transparentMarker));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void clippedMarkersUseTheirVisibleBoundsAndSkipFullyClippedNodes() {
+        Pane target = new Pane();
+        Pane clipped = new Pane();
+        clipped.setManaged(false);
+        clipped.resizeRelocate(100, 100, 200, 200);
+        Rectangle clip = new Rectangle(50, 50);
+        clip.setTranslateX(10);
+        clipped.setClip(clip);
+        Rectangle partial = new Rectangle(40, 10, 40, 20);
+        Rectangle outside = new Rectangle(100, 10, 20, 20);
+        HelpMarker partialMarker = HelpMarker.create(partial);
+        HelpMarker outsideMarker = HelpMarker.create(outside);
+        Pane nested = new Pane();
+        nested.setManaged(false);
+        nested.resize(200, 200);
+        nested.setClip(new Rectangle(50, 50));
+        nested.getChildren().addAll(partial, outside);
+        clipped.getChildren().add(nested);
+        target.getChildren().add(clipped);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(outsideMarker));
+            assertEquals(1, skin.markerCountFor(partialMarker));
+            assertTrue("The marker must point to the visible portion of the clipped node",
+                    skin.hasMarkerAt(partialMarker, 145, 120));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void markersMatchTheTabShownWhenTheSnapshotWasTaken() {
+        StackPane first = new StackPane();
+        StackPane second = new StackPane();
+        HelpMarker firstMarker = HelpMarker.create(first);
+        HelpMarker secondMarker = HelpMarker.create(second);
+        TabPane target = new TabPane(new Tab("First", first), new Tab("Second", second));
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        StackPane root = layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            target.getSelectionModel().select(1);
+            root.layout();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(firstMarker));
+            assertEquals(0, skin.markerCountFor(secondMarker));
+
+            pane.showHelp(target);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(firstMarker));
+            assertEquals(1, skin.markerCountFor(secondMarker));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void traversalPredicatePrunesSubtreesAndCanBeCleared() {
+        StackPane target = new StackPane();
+        StackPane excluded = new StackPane();
+        Region item = new Region();
+        HelpMarker marker = HelpMarker.create(item);
+        excluded.getChildren().add(item);
+        target.getChildren().add(excluded);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> {
+            pane.setSkin(skin);
+            pane.setTraversalPredicate(node -> node != excluded);
+        });
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(marker));
+            pane.setTraversalPredicate(null);
+            pane.showHelp(target);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(marker));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void scrollPaneViewportFiltersMarkersWhenHelpIsReopened() {
+        Pane content = new Pane();
+        content.setPrefSize(200, 600);
+        Rectangle top = new Rectangle(10, 10, 30, 30);
+        Rectangle bottom = new Rectangle(10, 550, 30, 30);
+        HelpMarker topMarker = HelpMarker.create(top);
+        HelpMarker bottomMarker = HelpMarker.create(bottom);
+        content.getChildren().addAll(top, bottom);
+        ScrollPane target = new ScrollPane(content);
+        target.setMaxSize(200, 150);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        StackPane root = layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(topMarker));
+            assertEquals(0, skin.markerCountFor(bottomMarker));
+            target.setVvalue(1);
+            root.layout();
+            pane.showHelp(target);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(topMarker));
+            assertEquals(1, skin.markerCountFor(bottomMarker));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void ancestorClipAndVisibilityConstrainTargetMarkers() {
+        Pane target = new Pane();
+        Rectangle item = new Rectangle(40, 10, 40, 20);
+        HelpMarker marker = HelpMarker.create(item);
+        target.getChildren().add(item);
+        StackPane ancestor = new StackPane(target);
+        Rectangle clip = new Rectangle(50, 100);
+        clip.setTranslateX(10);
+        ancestor.setClip(clip);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(ancestor, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(marker));
+            assertTrue(skin.hasMarkerAt(marker, 50, 20));
+            ancestor.setVisible(false);
+            pane.showHelp(target);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(marker));
+            ancestor.setVisible(true);
+            ancestor.setOpacity(0);
+            pane.showHelp(target);
+            animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(0, skin.markerCountFor(marker));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void visibleChildOutsideUnclippedParentIsNotPruned() {
+        Pane target = new Pane();
+        Pane parent = new Pane();
+        parent.setManaged(false);
+        parent.resizeRelocate(850, 0, 20, 20);
+        Rectangle item = new Rectangle(-830, 20, 20, 20);
+        HelpMarker marker = HelpMarker.create(item);
+        parent.getChildren().add(item);
+        target.getChildren().add(parent);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            assertEquals(1, skin.markerCountFor(marker));
+            assertTrue(skin.hasMarkerAt(marker, 30, 30));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void capturedMarkerKeepsItsPositionAndLiveNodeWhenMoved() {
+        Pane target = new Pane();
+        Rectangle item = new Rectangle(20, 20, 20, 20);
+        HelpMarker marker = HelpMarker.create(item);
+        target.getChildren().add(item);
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        AtomicInteger clicks = new AtomicInteger();
+        runFx(() -> {
+            pane.setSkin(skin);
+            pane.setOnMarkerClicked((node, clickedMarker) -> {
+                assertSame(item, node);
+                assertSame(marker, clickedMarker);
+                clicks.incrementAndGet();
+            });
+        });
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.showHelp(target);
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            item.setX(200);
+            animation.getOnFinished().handle(new ActionEvent());
+            assertTrue(skin.hasMarkerAt(marker, 30, 30));
+            click(skin.markerViews().get(0), MouseButton.PRIMARY);
+            assertEquals(1, clicks.get());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
     public void markersAppearAfterSnapshotAnimation() throws InterruptedException {
         StackPane target = new StackPane();
         Region item = new Region();
@@ -349,6 +609,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
     @Test
     public void wrappingOptionsAreAppliedToSnapshot() {
         StackPane target = new StackPane();
+        target.setStyle("-fx-background-color: red;");
         ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -356,11 +617,50 @@ public class ContextHelpViewSkinTest extends FxTestBase {
 
         runFx(() -> {
             pane.setWrapped(true);
+            pane.setWrapInsets(new Insets(20, 40, 40, 20));
             pane.setWrapPaint(Color.BLUE);
             pane.showHelp(target);
             ImageView imageView = skin.imageView();
             assertEquals((int) target.getLayoutBounds().getWidth() + 60, imageView.getImage().getWidth(), 0);
             assertEquals(Color.BLUE, imageView.getImage().getPixelReader().getColor(0, 0));
+            int right = 20 + (int) target.getWidth();
+            int bottom = 20 + (int) target.getHeight();
+            assertEquals("Left wrapping inset", Color.BLUE, imageView.getImage().getPixelReader().getColor(19, 30));
+            assertEquals("Top wrapping inset", Color.BLUE, imageView.getImage().getPixelReader().getColor(30, 19));
+            assertEquals("Content starts after the insets", Color.RED,
+                    imageView.getImage().getPixelReader().getColor(20, 20));
+            assertEquals("Content extends to its bottom-right corner", Color.RED,
+                    imageView.getImage().getPixelReader().getColor(right - 1, bottom - 1));
+            assertEquals("Right wrapping inset", Color.BLUE,
+                    imageView.getImage().getPixelReader().getColor(right, 30));
+            assertEquals("Bottom wrapping inset", Color.BLUE,
+                    imageView.getImage().getPixelReader().getColor(30, bottom));
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void wrappedSnapshotCentersTargetWithOffsetInParent() {
+        Region target = new Region();
+        target.setManaged(false);
+        target.resizeRelocate(75, 55, 200, 100);
+        target.setStyle("-fx-background-color: red;");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(new Pane(target), pane));
+        runFx(() -> {
+            pane.setWrapped(true);
+            pane.setWrapInsets(new Insets(10));
+            pane.setWrapPaint(Color.BLUE);
+            pane.showHelp(target);
+            javafx.scene.image.PixelReader pixels = skin.imageView().getImage().getPixelReader();
+            assertEquals(Color.BLUE, pixels.getColor(9, 60));
+            assertEquals(Color.RED, pixels.getColor(10, 10));
+            assertEquals(Color.RED, pixels.getColor(209, 109));
+            assertEquals(Color.BLUE, pixels.getColor(210, 60));
+            assertEquals(Color.BLUE, pixels.getColor(110, 9));
+            assertEquals(Color.BLUE, pixels.getColor(110, 110));
             pane.hideHelp();
         });
     }
@@ -583,8 +883,8 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             animation.stop();
             animation.getOnFinished().handle(new ActionEvent());
             assertTrue("Marker must retain the snapshot's wrapping offset",
-                    skin.hasMarkerAt(marker, 20 + target.getLayoutBounds().getWidth() / 2,
-                            20 + target.getLayoutBounds().getHeight() / 2));
+                    skin.hasMarkerAt(marker, 10 + target.getLayoutBounds().getWidth() / 2,
+                            10 + target.getLayoutBounds().getHeight() / 2));
             pane.hideHelp();
         });
     }
@@ -753,6 +1053,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
     public void automaticAnnotationForTopTargetUsesTopLane() {
         Pane target = new Pane();
         Region item = new Region();
+        item.setManaged(false);
         item.resizeRelocate(300, 10, 30, 30);
         HelpMarker.create(item).withTitle("Top control")
                 .withDescription("Information about this control.");
@@ -785,6 +1086,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         for (double[] position : new double[][]{{10, 300}, {760, 300}, {400, 565}}) {
             Pane target = new Pane();
             Region item = new Region();
+            item.setManaged(false);
             item.resizeRelocate(position[0], position[1], 30, 30);
             HelpMarker.create(item).withTitle("Control").withDescription("Short description.");
             target.getChildren().add(item);
@@ -1169,6 +1471,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         Pane target = new Pane();
         for (double[] position : new double[][]{{0, 0}, {770, 0}, {0, 570}, {770, 570}}) {
             Region item = new Region();
+            item.setManaged(false);
             item.resizeRelocate(position[0], position[1], 30, 30);
             HelpMarker.create(item).withTitle("Corner").withDescription("A longer description. ".repeat(10));
             target.getChildren().add(item);
@@ -1383,6 +1686,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         List<HelpMarker> markers = new java.util.ArrayList<>();
         for (int i = 0; i < 10; i++) {
             Region item = new Region();
+            item.setManaged(false);
             item.resizeRelocate(40 + (i % 5) * 130, 40 + (i / 5) * 200, 30, 30);
             markers.add(HelpMarker.create(item).withTitle("Marker " + i)
                     .withDescription("Long help text. ".repeat(100)));

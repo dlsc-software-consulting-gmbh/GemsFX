@@ -115,8 +115,11 @@ public class ContextHelpViewComplexApp extends GemApplication {
         });
         Button showHelp = new Button("Show help");
         showHelp.setId("show-help");
-        showHelp.setOnAction(event -> contextHelpView.showHelp(tabs.getSelectionModel().getSelectedItem().getContent()));
-        HBox controls = new HBox(12, showHelp);
+        showHelp.setOnAction(event -> contextHelpView.showHelp(tabs));
+        CheckBox wrapped = new CheckBox("Wrapped snapshot");
+        wrapped.setId("wrapped-snapshot");
+        contextHelpView.wrappedProperty().bind(wrapped.selectedProperty());
+        HBox controls = new HBox(12, wrapped, showHelp);
         controls.setAlignment(Pos.CENTER_RIGHT);
         controls.setPadding(new Insets(10));
 

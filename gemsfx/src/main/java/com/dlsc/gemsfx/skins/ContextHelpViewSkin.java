@@ -20,6 +20,7 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.SnapshotParameters;
@@ -61,6 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -215,13 +217,18 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         WritableImage writableImage = new WritableImage(snapshotWidth, snapshotHeight);
         SnapshotParameters parameters = new SnapshotParameters();
         if (wrapped) {
+            Bounds boundsInParent = helpTargetNode.localToParent(layoutBounds);
             parameters.setTransform(new Translate(insets.getLeft(), insets.getTop()));
+            parameters.setViewport(new Rectangle2D(boundsInParent.getMinX(), boundsInParent.getMinY(),
+                    snapshotWidth, snapshotHeight));
             parameters.setFill(getSkinnable().getWrapPaint());
         } else {
             parameters.setFill(Color.TRANSPARENT);
         }
 
         Image snapshot = helpTargetNode.snapshot(parameters, writableImage);
+        Bounds targetBounds = helpTargetNode.getLayoutBounds();
+        List<MarkerTarget> markerTargets = collectMarkers(helpTargetNode);
         imageView.setImage(snapshot);
         imageView.setFitWidth(snapshot.getWidth());
         imageView.setFitHeight(snapshot.getHeight());
@@ -250,7 +257,10 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             }
 
             ParallelTransition parallelTransition = new ParallelTransition();
-            addMarkers(helpTargetNode, helpTargetNode, insets, parallelTransition);
+            for (MarkerTarget markerTarget : markerTargets) {
+                parallelTransition.getChildren().add(createMarker(markerTarget.node, markerTarget.marker,
+                        targetBounds, markerTarget.bounds, insets));
+            }
             getSkinnable().requestLayout();
             activeAnimation = parallelTransition;
             parallelTransition.setOnFinished(event -> {
@@ -263,26 +273,85 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         timeline.play();
     }
 
-    private void addMarkers(Node target, Node node, Insets insets, ParallelTransition transition) {
+    private List<MarkerTarget> collectMarkers(Node target) {
+        List<MarkerTarget> markers = new ArrayList<>();
+        Bounds clip = target.localToScene(target.getLayoutBounds());
+        if (target.getScene() != null) {
+            clip = intersect(clip, new BoundingBox(0, 0, target.getScene().getWidth(), target.getScene().getHeight()));
+        }
+        for (Node ancestor = target.getParent(); ancestor != null && clip != null; ancestor = ancestor.getParent()) {
+            if (!ancestor.isVisible() || ancestor.getOpacity() <= 0) {
+                return markers;
+            }
+            clip = intersectClip(clip, ancestor);
+        }
+        collectMarkers(target, target, clip, markers, getSkinnable().getTraversalPredicate());
+        return markers;
+    }
+
+    private void collectMarkers(Node target, Node node, Bounds clip, List<MarkerTarget> markers,
+                                Predicate<Node> predicate) {
+        if (clip == null || !node.isVisible() || node.getOpacity() <= 0
+                || (predicate != null && !predicate.test(node))) {
+            return;
+        }
+        clip = intersectClip(clip, node);
+        if (clip == null) {
+            return;
+        }
         if (node.hasProperties()) {
             Object value = node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY);
             if (value instanceof HelpMarker) {
-                transition.getChildren().add(createMarker(target, node, (HelpMarker) value, insets));
+                Bounds visible = intersect(clip, node.localToScene(node.getLayoutBounds()));
+                if (visible != null) {
+                    markers.add(new MarkerTarget(node, (HelpMarker) value, target.sceneToLocal(visible)));
+                }
             }
         }
         if (node instanceof Parent) {
             for (Node child : ((Parent) node).getChildrenUnmodifiable()) {
-                addMarkers(target, child, insets, transition);
+                collectMarkers(target, child, clip, markers, predicate);
             }
         }
     }
 
-    Animation createMarker(Node targetNode, Node node, HelpMarker marker, Insets insets) {
-        Timeline markerTimeline = new Timeline();
+    private static Bounds intersectClip(Bounds bounds, Node node) {
+        Node clip = node.getClip();
+        return clip == null ? bounds : intersect(bounds, node.localToScene(clip.localToParent(clip.getBoundsInLocal())));
+    }
 
-        Bounds targetBounds = targetNode.localToScene(targetNode.getLayoutBounds());
+    private static Bounds intersect(Bounds first, Bounds second) {
+        if (first == null || second == null) {
+            return null;
+        }
+        double x = Math.max(first.getMinX(), second.getMinX());
+        double y = Math.max(first.getMinY(), second.getMinY());
+        double maxX = Math.min(first.getMaxX(), second.getMaxX());
+        double maxY = Math.min(first.getMaxY(), second.getMaxY());
+        return maxX > x && maxY > y ? new BoundingBox(x, y, maxX - x, maxY - y) : null;
+    }
+
+    private static final class MarkerTarget {
+        private final Node node;
+        private final HelpMarker marker;
+        private final Bounds bounds;
+
+        private MarkerTarget(Node node, HelpMarker marker, Bounds bounds) {
+            this.node = node;
+            this.marker = marker;
+            this.bounds = bounds;
+        }
+    }
+
+    Animation createMarker(Node targetNode, Node node, HelpMarker marker, Insets insets) {
+        Bounds bounds = targetNode.sceneToLocal(node.localToScene(node.getLayoutBounds()));
+        return createMarker(node, marker, targetNode.getLayoutBounds(), bounds, insets);
+    }
+
+    private Animation createMarker(Node node, HelpMarker marker, Bounds targetBounds, Bounds nodeBounds, Insets insets) {
+        Timeline markerTimeline = new Timeline();
         MarkerView markerView = new MarkerView(marker, targetBounds,
-                node.localToScene(node.getLayoutBounds()), insets);
+                nodeBounds, insets);
         clipToContent(markerView);
         markerView.installInteraction(getSkinnable(), node);
         Path markerLine = new Path();

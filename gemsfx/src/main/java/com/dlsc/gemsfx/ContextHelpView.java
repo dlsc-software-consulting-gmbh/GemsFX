@@ -30,6 +30,7 @@ import javafx.util.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 /**
  * An overlay that displays a snapshot of a target node with explanatory markers.
@@ -39,6 +40,15 @@ import java.util.function.BiConsumer;
  * Annotations are automatically arranged in lanes around the snapshot and
  * split into pages when necessary.
  *
+ * <p>Invisible and fully transparent subtrees are skipped. Markers outside the
+ * snapshot, scene, or an ancestor clip are omitted; partially clipped markers
+ * point to their visible bounds. Clipping is approximated with axis-aligned
+ * bounds and does not account for occlusion by other nodes. Marker positions and
+ * eligible nodes are captured when the snapshot is taken. Call
+ * {@code showHelp} again to reflect subsequent changes.
+ * {@link com.dlsc.gemsfx.util.ContextHelpAvailable} checks for any marker in
+ * the tree, including markers excluded from the displayed help.
+ *
  * <p>Snapshot appearance can be styled with these CSS properties:
  * <table class="striped">
  * <caption>Snapshot CSS properties</caption>
@@ -46,7 +56,7 @@ import java.util.function.BiConsumer;
  * <tbody>
  * <tr><td>{@code -fx-wrapped}</td><td>{@code false}</td><td>Show a background around the snapshot.</td></tr>
  * <tr><td>{@code -fx-wrap-paint}</td><td>{@code white}</td><td>Paint behind the wrapped snapshot.</td></tr>
- * <tr><td>{@code -fx-wrap-insets}</td><td>{@code 20 40 40 20}</td><td>Snapshot wrapping insets.</td></tr>
+ * <tr><td>{@code -fx-wrap-insets}</td><td>{@code 10 10 10 10}</td><td>Snapshot wrapping insets.</td></tr>
  * <tr><td>{@code -fx-snapshot-scale}</td><td>{@code 0.65}</td><td>Preferred fraction of the view occupied by the snapshot.</td></tr>
  * <tr><td>{@code -fx-reflection-fraction}</td><td>{@code 0.45}</td><td>Fraction of the image reflected.</td></tr>
  * <tr><td>{@code -fx-reflection-top-offset}</td><td>{@code 20}</td><td>Gap before the reflection.</td></tr>
@@ -95,7 +105,7 @@ public class ContextHelpView extends Control {
     private static final CssMetaData<ContextHelpView, Paint> WRAP_PAINT =
             CSS.createPaintCssMetaData("-fx-wrap-paint", view -> view.wrapPaint, Color.WHITE);
     private static final CssMetaData<ContextHelpView, Insets> WRAP_INSETS =
-            CSS.createInsetsCssMetaData("-fx-wrap-insets", view -> view.wrapInsets, new Insets(20, 40, 40, 20));
+            CSS.createInsetsCssMetaData("-fx-wrap-insets", view -> view.wrapInsets, new Insets(10));
     private static final CssMetaData<ContextHelpView, Number> SNAPSHOT_SCALE =
             CSS.createSizeCssMetaData("-fx-snapshot-scale", view -> view.snapshotScale, .65);
     private static final CssMetaData<ContextHelpView, Number> REFLECTION_FRACTION =
@@ -114,14 +124,15 @@ public class ContextHelpView extends Control {
 
     private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
     private final SimpleStyleableBooleanProperty wrapped = new SimpleStyleableBooleanProperty(WRAPPED, this, "wrapped", false);
-    private final SimpleStyleableObjectProperty<Paint> wrapPaint = new SimpleStyleableObjectProperty<>(WRAP_PAINT, this, "wrapPaint", Color.WHITE);
-    private final SimpleStyleableObjectProperty<Insets> wrapInsets = new SimpleStyleableObjectProperty<>(WRAP_INSETS, this, "wrapInsets", new Insets(20, 40, 40, 20));
+    private final SimpleStyleableObjectProperty<Paint> wrapPaint = new SimpleStyleableObjectProperty<>(WRAP_PAINT, this, "wrapPaint", Color.GREY);
+    private final SimpleStyleableObjectProperty<Insets> wrapInsets = new SimpleStyleableObjectProperty<>(WRAP_INSETS, this, "wrapInsets", new Insets(10));
     private final SimpleStyleableDoubleProperty snapshotScale = new SimpleStyleableDoubleProperty(SNAPSHOT_SCALE, this, "snapshotScale", .65);
     private final SimpleStyleableDoubleProperty reflectionFraction = new SimpleStyleableDoubleProperty(REFLECTION_FRACTION, this, "reflectionFraction", .45);
     private final SimpleStyleableDoubleProperty reflectionTopOffset = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OFFSET, this, "reflectionTopOffset", 20d);
     private final SimpleStyleableDoubleProperty reflectionTopOpacity = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OPACITY, this, "reflectionTopOpacity", .25);
     private final SimpleStyleableDoubleProperty reflectionBottomOpacity = new SimpleStyleableDoubleProperty(REFLECTION_BOTTOM_OPACITY, this, "reflectionBottomOpacity", 0d);
     private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked = new SimpleObjectProperty<>(this, "onMarkerClicked");
+    private final ObjectProperty<Predicate<Node>> traversalPredicate = new SimpleObjectProperty<>(this, "traversalPredicate");
     private FadeTransition fadeTransition;
 
     /**
@@ -216,6 +227,26 @@ public class ContextHelpView extends Control {
 
     public final void setOnMarkerClicked(BiConsumer<Node, HelpMarker> callback) {
         onMarkerClicked.set(callback);
+    }
+
+    /**
+     * An optional filter applied to each node when help is shown. Returning
+     * {@code false} excludes the node and its entire subtree. A {@code null}
+     * predicate imposes no additional restriction. Changes apply on the next
+     * call to {@link #showHelp(Node)}.
+     *
+     * @return the traversal predicate property
+     */
+    public final ObjectProperty<Predicate<Node>> traversalPredicateProperty() {
+        return traversalPredicate;
+    }
+
+    public final Predicate<Node> getTraversalPredicate() {
+        return traversalPredicate.get();
+    }
+
+    public final void setTraversalPredicate(Predicate<Node> predicate) {
+        traversalPredicate.set(predicate);
     }
 
     /**

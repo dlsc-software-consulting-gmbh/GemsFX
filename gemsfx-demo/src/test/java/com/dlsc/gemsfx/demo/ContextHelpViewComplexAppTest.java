@@ -10,6 +10,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TabPane;
@@ -20,6 +21,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
@@ -49,6 +51,49 @@ class ContextHelpViewComplexAppTest {
             // Another demo test started the toolkit.
         }
         Platform.setImplicitExit(false);
+    }
+
+    @Test
+    void wrappedSnapshotCheckboxChangesTheNextSnapshot() throws Exception {
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                new ContextHelpViewComplexApp().start(stage);
+                Parent root = stage.getScene().getRoot();
+                root.applyCss();
+                root.layout();
+                CheckBox wrapped = (CheckBox) root.lookup("#wrapped-snapshot");
+                assertNotNull(wrapped);
+                assertFalse(wrapped.isSelected());
+                Button showHelp = (Button) root.lookup("#show-help");
+                ContextHelpView help = (ContextHelpView) root.lookup(".context-help-view");
+                help.setWrapPaint(Color.MAGENTA);
+                showHelp.fire();
+                ImageView snapshot = (ImageView) help.lookup(".snapshot");
+                double unwrappedWidth = snapshot.getImage().getWidth();
+                help.hideHelp();
+                wrapped.fire();
+                showHelp.fire();
+                assertEquals(unwrappedWidth + 20, snapshot.getImage().getWidth(), 0.1);
+                int middleX = (int) snapshot.getImage().getWidth() / 2;
+                int height = (int) snapshot.getImage().getHeight();
+                assertEquals(Color.MAGENTA, snapshot.getImage().getPixelReader().getColor(middleX, 9));
+                assertNotEquals(Color.MAGENTA, snapshot.getImage().getPixelReader().getColor(middleX, 10));
+                assertNotEquals(Color.MAGENTA, snapshot.getImage().getPixelReader().getColor(middleX, height - 11));
+                assertEquals(Color.MAGENTA, snapshot.getImage().getPixelReader().getColor(middleX, height - 10));
+                help.hideHelp();
+                wrapped.fire();
+                showHelp.fire();
+                assertEquals(unwrappedWidth, snapshot.getImage().getWidth(), 0.1);
+                finished.complete(null);
+            } catch (Throwable ex) {
+                finished.completeExceptionally(ex);
+            } finally {
+                stage.hide();
+            }
+        });
+        finished.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -84,7 +129,7 @@ class ContextHelpViewComplexAppTest {
                 }
                 ((Button) root.lookup("#show-help")).fire();
                 ContextHelpView contextHelpView = (ContextHelpView) root.lookup(".context-help-view");
-                assertSame(root.lookup("#editor-client"), contextHelpView.getHelpTarget());
+                assertSame(root.lookup("#context-help-tabs"), contextHelpView.getHelpTarget());
                 Timeline waitForMarkers = new Timeline();
                 waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
                     if (contextHelpView.lookupAll(".marker-view").size() != 22) {
@@ -94,6 +139,8 @@ class ContextHelpViewComplexAppTest {
                     try {
                         contextHelpView.requestLayout();
                         contextHelpView.layout();
+                        assertFalse(hasHelpTitle(contextHelpView, "Project name"));
+                        assertFalse(hasHelpTitle(contextHelpView, "Tasks"));
                         boolean linkSeen = assertVisibleLinesMeetTitles(contextHelpView);
                         Button next = (Button) contextHelpView.lookup(".help-next-page");
                         assertFalse(next.isDisabled());
@@ -149,7 +196,7 @@ class ContextHelpViewComplexAppTest {
                 root.applyCss();
                 root.layout();
                 showHelp.fire();
-                assertSame(tabs.getTabs().get(index[0]).getContent(), help.getHelpTarget());
+                assertSame(tabs, help.getHelpTarget());
 
                 Timeline waitForMarkers = new Timeline();
                 waitForMarkers.getKeyFrames().add(new KeyFrame(Duration.millis(50), event -> {
@@ -160,6 +207,8 @@ class ContextHelpViewComplexAppTest {
                         help.requestLayout();
                         help.layout();
                         String expectedTitle = expectedTitles[index[0] - 1];
+                        assertFalse(hasHelpTitle(help, "Cut"));
+                        assertFalse(hasHelpTitle(help, expectedTitles[2 - index[0]]));
                         Button next = (Button) help.lookup(".help-next-page");
                         boolean found;
                         do {
@@ -182,7 +231,7 @@ class ContextHelpViewComplexAppTest {
                             root.applyCss();
                             root.layout();
                             showHelp.fire();
-                            assertSame(tabs.getTabs().get(index[0]).getContent(), help.getHelpTarget());
+                            assertSame(tabs, help.getHelpTarget());
                         } else {
                             waitForMarkers.stop();
                             Node tasks = ((Parent) tabs.getTabs().get(2).getContent()).lookup("#task-list");
@@ -340,7 +389,7 @@ class ContextHelpViewComplexAppTest {
                                 ((Button) overlay.lookup("#introduction-next")).fire();
                                 assertFalse(overlay.isVisible());
                                 ((Button) root.lookup("#show-help")).fire();
-                                assertSame(root.lookup("#editor-client"), pane.getHelpTarget());
+                                assertSame(root.lookup("#context-help-tabs"), pane.getHelpTarget());
                                 finished.complete(null);
                             } catch (Throwable ex) {
                                 finished.completeExceptionally(ex);
@@ -373,6 +422,13 @@ class ContextHelpViewComplexAppTest {
             }
         });
         finished.get(30, TimeUnit.SECONDS);
+    }
+
+    private static boolean hasHelpTitle(ContextHelpView pane, String titleText) {
+        return pane.lookupAll(".text-scroll-pane").stream()
+                .map(ScrollPane.class::cast)
+                .map(scroll -> (Label) ((VBox) scroll.getContent()).getChildren().get(0))
+                .anyMatch(label -> titleText.equals(label.getText()));
     }
 
     private static Node markerViewForTitle(ContextHelpView pane, String titleText) {
