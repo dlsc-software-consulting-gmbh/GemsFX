@@ -162,7 +162,7 @@ public final class ShowcaseRegistry {
             // --- Overlays & Dialogs ---------------------------------------------
             entry(OVERLAYS_AND_DIALOGS, "Dialog Pane", "dialog-pane", DialogPaneApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Glass Pane", "glass-pane", GlassPaneApp.class),
-            demoEntry(OVERLAYS_AND_DIALOGS, "Context Help View", ContextHelpViewApp.class),
+            entry(OVERLAYS_AND_DIALOGS, "Context Help View", "context-help-view", ContextHelpViewApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Info Center Pane", "info-center-pane", InfoCenterApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Introduction Overlay", "introduction-overlay", IntroductionOverlayApp.class),
             entry(OVERLAYS_AND_DIALOGS, "Pop Over", "pop-over", PopOverApp.class),

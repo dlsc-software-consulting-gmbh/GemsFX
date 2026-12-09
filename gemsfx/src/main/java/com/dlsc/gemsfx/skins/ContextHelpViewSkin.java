@@ -36,6 +36,13 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.Border;
+import javafx.scene.layout.BorderStroke;
+import javafx.scene.layout.BorderStrokeStyle;
+import javafx.scene.layout.BorderWidths;
+import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -46,7 +53,6 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.transform.Translate;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign.MaterialDesign;
@@ -80,6 +86,9 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     private static final double MIN_PAGE_AREA_HEIGHT = 45;
 
     private final ImageView imageView;
+    private final StackPane snapshotPane;
+    private Insets snapshotInsets = Insets.EMPTY;
+    private boolean snapshotWrapped;
     private final StackPane background;
     private final HBox pageControls;
     private final Button previousPage;
@@ -116,17 +125,23 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         super(control);
 
         imageView = new ImageView();
-        imageView.getStyleClass().add("snapshot");
+        imageView.getStyleClass().add("snapshot-image");
         imageView.setManaged(false);
-        clipToContent(imageView);
-        StackPane.setAlignment(imageView, Pos.CENTER_LEFT);
+        snapshotPane = new StackPane(imageView);
+        snapshotPane.getStyleClass().add("snapshot");
+        snapshotPane.setManaged(false);
+        clipToContent(snapshotPane);
+        snapshotPane.prefWidthProperty().addListener(it -> resizeSnapshot());
+        snapshotPane.prefHeightProperty().addListener(it -> resizeSnapshot());
+        registerChangeListener(control.wrapBorderColorProperty(), it -> resizeSnapshot());
+        registerChangeListener(control.wrapBackgroundColorProperty(), it -> resizeSnapshot());
 
         Reflection reflection = new Reflection();
         reflection.fractionProperty().bind(control.reflectionFractionProperty());
         reflection.topOffsetProperty().bind(control.reflectionTopOffsetProperty());
         reflection.topOpacityProperty().bind(control.reflectionTopOpacityProperty());
         reflection.bottomOpacityProperty().bind(control.reflectionBottomOpacityProperty());
-        imageView.setEffect(reflection);
+        snapshotPane.setEffect(reflection);
 
         background = new StackPane();
         background.getStyleClass().add("background");
@@ -167,7 +182,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         nextPage.getGraphic().layoutBoundsProperty().addListener(it -> control.requestLayout());
         previousPage.setOnAction(evt -> changePage(currentPage - 1));
         nextPage.setOnAction(evt -> changePage(currentPage + 1));
-        getChildren().addAll(background, imageView, pageControls);
+        getChildren().addAll(background, snapshotPane, pageControls);
 
         control.helpTargetProperty().addListener(contextListener);
         updateView();
@@ -193,7 +208,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
     private void showTarget(Node helpTargetNode) {
         stopActiveAnimation();
-        getChildren().removeIf(node -> node != background && node != imageView && node != pageControls);
+        getChildren().removeIf(node -> node != background && node != snapshotPane && node != pageControls);
         markerLineMap.clear();
         markerTextBoxMap.clear();
         markerTextPaneMap.clear();
@@ -209,43 +224,36 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         boolean wrapped = getSkinnable().isWrapped();
         Insets insets = wrapped ? nonNegativeInsets(getSkinnable().getWrapInsets()) : Insets.EMPTY;
 
-        if (wrapped) {
-            snapshotWidth += (int) Math.ceil(insets.getLeft() + insets.getRight());
-            snapshotHeight += (int) Math.ceil(insets.getTop() + insets.getBottom());
-        }
-
         WritableImage writableImage = new WritableImage(snapshotWidth, snapshotHeight);
         SnapshotParameters parameters = new SnapshotParameters();
-        if (wrapped) {
-            Bounds boundsInParent = helpTargetNode.localToParent(layoutBounds);
-            parameters.setTransform(new Translate(insets.getLeft(), insets.getTop()));
-            parameters.setViewport(new Rectangle2D(boundsInParent.getMinX(), boundsInParent.getMinY(),
-                    snapshotWidth, snapshotHeight));
-            parameters.setFill(getSkinnable().getWrapPaint());
-        } else {
-            parameters.setFill(Color.TRANSPARENT);
-        }
+        Bounds boundsInParent = helpTargetNode.localToParent(layoutBounds);
+        parameters.setViewport(new Rectangle2D(boundsInParent.getMinX(), boundsInParent.getMinY(),
+                snapshotWidth, snapshotHeight));
+        parameters.setFill(Color.TRANSPARENT);
 
         Image snapshot = helpTargetNode.snapshot(parameters, writableImage);
         Bounds targetBounds = helpTargetNode.getLayoutBounds();
         List<MarkerTarget> markerTargets = collectMarkers(helpTargetNode);
         imageView.setImage(snapshot);
-        imageView.setFitWidth(snapshot.getWidth());
-        imageView.setFitHeight(snapshot.getHeight());
+        snapshotInsets = insets;
+        snapshotWrapped = wrapped;
+        snapshotPane.setPrefSize(snapshot.getWidth() + insets.getLeft() + insets.getRight(),
+                snapshot.getHeight() + insets.getTop() + insets.getBottom());
+        resizeSnapshot();
 
         double localX = helpTargetNode.localToScene(helpTargetNode.getLayoutBounds()).getMinX()
                 - getSkinnable().localToScene(getSkinnable().getLayoutBounds()).getMinX();
         double localY = helpTargetNode.localToScene(helpTargetNode.getLayoutBounds()).getMinY()
                 - getSkinnable().localToScene(getSkinnable().getLayoutBounds()).getMinY();
-        imageView.setLayoutX(localX);
-        imageView.setLayoutY(localY);
+        snapshotPane.setLayoutX(localX - insets.getLeft());
+        snapshotPane.setLayoutY(localY - insets.getTop());
 
         calculateImageBounds();
 
-        KeyValue layoutXValue = new KeyValue(imageView.layoutXProperty(), imageLocationX);
-        KeyValue layoutYValue = new KeyValue(imageView.layoutYProperty(), imageLocationY);
-        KeyValue widthValue = new KeyValue(imageView.fitWidthProperty(), imageWidth);
-        KeyValue heightValue = new KeyValue(imageView.fitHeightProperty(), imageHeight);
+        KeyValue layoutXValue = new KeyValue(snapshotPane.layoutXProperty(), imageLocationX);
+        KeyValue layoutYValue = new KeyValue(snapshotPane.layoutYProperty(), imageLocationY);
+        KeyValue widthValue = new KeyValue(snapshotPane.prefWidthProperty(), imageWidth);
+        KeyValue heightValue = new KeyValue(snapshotPane.prefHeightProperty(), imageHeight);
         KeyFrame keyFrame = new KeyFrame(Duration.millis(250), layoutXValue, layoutYValue, widthValue, heightValue);
 
         Timeline timeline = new Timeline(keyFrame);
@@ -505,14 +513,14 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
             return;
         }
 
-        imageView.setVisible(true);
+        snapshotPane.setVisible(true);
         if (imageTimeline != null && imageTimeline.getStatus() == Animation.Status.RUNNING) {
             return;
         }
         calculateImageBounds();
-        imageView.setFitWidth(imageWidth);
-        imageView.setFitHeight(imageHeight);
-        imageView.resizeRelocate(imageLocationX, imageLocationY, imageWidth, imageHeight);
+        snapshotPane.setPrefSize(imageWidth, imageHeight);
+        snapshotPane.relocate(imageLocationX, imageLocationY);
+        resizeSnapshot();
 
         layoutAutomaticMarkers();
     }
@@ -771,14 +779,37 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         double preferredScale = Double.isFinite(requestedScale) ? Math.max(.01, Math.min(1, requestedScale)) : .65;
         double preferredWidth = (getSkinnable().getWidth() - insets.getLeft() - insets.getRight()) * preferredScale;
         double preferredHeight = (getSkinnable().getHeight() - insets.getTop() - insets.getBottom()) * preferredScale;
-        double scaleX = Math.max(0, Math.min(preferredWidth, contentWidth - markerWidth)) / imageView.getImage().getWidth();
-        double scaleY = Math.max(0, Math.min(preferredHeight, contentHeight - markerHeight)) / imageView.getImage().getHeight();
+        double width = imageView.getImage().getWidth() + snapshotInsets.getLeft() + snapshotInsets.getRight();
+        double height = imageView.getImage().getHeight() + snapshotInsets.getTop() + snapshotInsets.getBottom();
+        double scaleX = Math.max(0, Math.min(preferredWidth, contentWidth - markerWidth)) / width;
+        double scaleY = Math.max(0, Math.min(preferredHeight, contentHeight - markerHeight)) / height;
 
         scale = Math.min(scaleX, scaleY);
-        imageWidth = imageView.getImage().getWidth() * scale;
-        imageHeight = imageView.getImage().getHeight() * scale;
+        imageWidth = width * scale;
+        imageHeight = height * scale;
         imageLocationX = layoutLeft() + (contentWidth - imageWidth) / 2;
         imageLocationY = layoutTop() + (contentHeight - imageHeight) / 2;
+    }
+
+    private void resizeSnapshot() {
+        if (imageView.getImage() == null) {
+            return;
+        }
+        double width = Math.max(0, snapshotPane.getPrefWidth());
+        double height = Math.max(0, snapshotPane.getPrefHeight());
+        double sx = width / (imageView.getImage().getWidth() + snapshotInsets.getLeft() + snapshotInsets.getRight());
+        double sy = height / (imageView.getImage().getHeight() + snapshotInsets.getTop() + snapshotInsets.getBottom());
+        Insets border = new Insets(snapshotInsets.getTop() * sy, snapshotInsets.getRight() * sx,
+                snapshotInsets.getBottom() * sy, snapshotInsets.getLeft() * sx);
+        snapshotPane.setBorder(snapshotWrapped ? new Border(new BorderStroke(getSkinnable().getWrapBorderColor(),
+                BorderStrokeStyle.SOLID, CornerRadii.EMPTY,
+                new BorderWidths(border.getTop(), border.getRight(), border.getBottom(), border.getLeft()))) : Border.EMPTY);
+        snapshotPane.setBackground(snapshotWrapped ? new Background(new BackgroundFill(
+                getSkinnable().getWrapBackgroundColor(), CornerRadii.EMPTY, Insets.EMPTY)) : Background.EMPTY);
+        snapshotPane.resize(width, height);
+        imageView.setFitWidth(Math.max(0, width - border.getLeft() - border.getRight()));
+        imageView.setFitHeight(Math.max(0, height - border.getTop() - border.getBottom()));
+        imageView.relocate(border.getLeft(), border.getTop());
     }
 
     private void clipToContent(Node node) {
@@ -797,7 +828,7 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
     }
 
     private void hideContent() {
-        imageView.setVisible(false);
+        snapshotPane.setVisible(false);
         pageControls.setVisible(false);
         markerLineMap.forEach((view, line) -> {
             view.setVisible(false);

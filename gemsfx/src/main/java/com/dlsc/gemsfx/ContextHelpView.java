@@ -54,8 +54,9 @@ import java.util.function.Predicate;
  * <caption>Snapshot CSS properties</caption>
  * <thead><tr><th>Property</th><th>Default</th><th>Description</th></tr></thead>
  * <tbody>
- * <tr><td>{@code -fx-wrapped}</td><td>{@code false}</td><td>Show a background around the snapshot.</td></tr>
- * <tr><td>{@code -fx-wrap-paint}</td><td>{@code white}</td><td>Paint behind the wrapped snapshot.</td></tr>
+ * <tr><td>{@code -fx-wrapped}</td><td>{@code true}</td><td>Show a border and background around the snapshot.</td></tr>
+ * <tr><td>{@code -fx-wrap-border-color}</td><td>{@code white}</td><td>Wrapping border paint.</td></tr>
+ * <tr><td>{@code -fx-wrap-background-color}</td><td>{@code transparent}</td><td>Paint behind the screenshot.</td></tr>
  * <tr><td>{@code -fx-wrap-insets}</td><td>{@code 10 10 10 10}</td><td>Snapshot wrapping insets.</td></tr>
  * <tr><td>{@code -fx-snapshot-scale}</td><td>{@code 0.65}</td><td>Preferred fraction of the view occupied by the snapshot.</td></tr>
  * <tr><td>{@code -fx-reflection-fraction}</td><td>{@code 0.45}</td><td>Fraction of the image reflected.</td></tr>
@@ -64,10 +65,12 @@ import java.util.function.Predicate;
  * <tr><td>{@code -fx-reflection-bottom-opacity}</td><td>{@code 0}</td><td>Opacity at the bottom of the reflection.</td></tr>
  * </tbody>
  * </table>
- * Wrapping settings take effect the next time a snapshot is taken. Scale and
+ * Wrapping and border widths take effect the next time a snapshot is taken.
+ * Border and background paints update the displayed wrapper. Scale and
  * reflection changes apply to the currently displayed snapshot. Setting
  * {@code -fx-reflection-fraction} to zero hides the reflection. The
- * {@code snapshot} style class can also be used to replace the effect entirely.
+ * {@code snapshot} style class on the wrapping StackPane can also be used to
+ * replace the effect entirely. Its ImageView has the {@code snapshot-image} style class.
  *
  * <p>The stylesheet exposes {@code background}, {@code snapshot},
  * {@code marker-view}, {@code marker-line}, {@code text-scroll-pane}, {@code text-box}, {@code title},
@@ -81,7 +84,7 @@ import java.util.function.Predicate;
  * <pre>{@code
  * .context-help-view {
  *     -fx-wrapped: true;
- *     -fx-wrap-paint: #28334a;
+ *     -fx-wrap-border-color: #28334a;
  *     -fx-snapshot-scale: 0.6;
  * }
  * .context-help-view .marker-line {
@@ -98,41 +101,11 @@ import java.util.function.Predicate;
  */
 public class ContextHelpView extends Control {
 
-    private static final StyleablePropertyFactory<ContextHelpView> CSS =
-            new StyleablePropertyFactory<>(Control.getClassCssMetaData());
-    private static final CssMetaData<ContextHelpView, Boolean> WRAPPED =
-            CSS.createBooleanCssMetaData("-fx-wrapped", view -> view.wrapped, false);
-    private static final CssMetaData<ContextHelpView, Paint> WRAP_PAINT =
-            CSS.createPaintCssMetaData("-fx-wrap-paint", view -> view.wrapPaint, Color.WHITE);
-    private static final CssMetaData<ContextHelpView, Insets> WRAP_INSETS =
-            CSS.createInsetsCssMetaData("-fx-wrap-insets", view -> view.wrapInsets, new Insets(10));
-    private static final CssMetaData<ContextHelpView, Number> SNAPSHOT_SCALE =
-            CSS.createSizeCssMetaData("-fx-snapshot-scale", view -> view.snapshotScale, .65);
-    private static final CssMetaData<ContextHelpView, Number> REFLECTION_FRACTION =
-            CSS.createSizeCssMetaData("-fx-reflection-fraction", view -> view.reflectionFraction, .45);
-    private static final CssMetaData<ContextHelpView, Number> REFLECTION_TOP_OFFSET =
-            CSS.createSizeCssMetaData("-fx-reflection-top-offset", view -> view.reflectionTopOffset, 20);
-    private static final CssMetaData<ContextHelpView, Number> REFLECTION_TOP_OPACITY =
-            CSS.createSizeCssMetaData("-fx-reflection-top-opacity", view -> view.reflectionTopOpacity, .25);
-    private static final CssMetaData<ContextHelpView, Number> REFLECTION_BOTTOM_OPACITY =
-            CSS.createSizeCssMetaData("-fx-reflection-bottom-opacity", view -> view.reflectionBottomOpacity, 0);
-
     /**
      * The node property key used to associate a {@link HelpMarker} with a node.
      */
     public static final String HELP_CONTEXT_KEY = "help.context";
 
-    private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
-    private final SimpleStyleableBooleanProperty wrapped = new SimpleStyleableBooleanProperty(WRAPPED, this, "wrapped", false);
-    private final SimpleStyleableObjectProperty<Paint> wrapPaint = new SimpleStyleableObjectProperty<>(WRAP_PAINT, this, "wrapPaint", Color.GREY);
-    private final SimpleStyleableObjectProperty<Insets> wrapInsets = new SimpleStyleableObjectProperty<>(WRAP_INSETS, this, "wrapInsets", new Insets(10));
-    private final SimpleStyleableDoubleProperty snapshotScale = new SimpleStyleableDoubleProperty(SNAPSHOT_SCALE, this, "snapshotScale", .65);
-    private final SimpleStyleableDoubleProperty reflectionFraction = new SimpleStyleableDoubleProperty(REFLECTION_FRACTION, this, "reflectionFraction", .45);
-    private final SimpleStyleableDoubleProperty reflectionTopOffset = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OFFSET, this, "reflectionTopOffset", 20d);
-    private final SimpleStyleableDoubleProperty reflectionTopOpacity = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OPACITY, this, "reflectionTopOpacity", .25);
-    private final SimpleStyleableDoubleProperty reflectionBottomOpacity = new SimpleStyleableDoubleProperty(REFLECTION_BOTTOM_OPACITY, this, "reflectionBottomOpacity", 0d);
-    private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked = new SimpleObjectProperty<>(this, "onMarkerClicked");
-    private final ObjectProperty<Predicate<Node>> traversalPredicate = new SimpleObjectProperty<>(this, "traversalPredicate");
     private FadeTransition fadeTransition;
 
     /**
@@ -173,6 +146,8 @@ public class ContextHelpView extends Control {
         return new ContextHelpViewSkin(this);
     }
 
+    private final ReadOnlyObjectWrapper<Node> helpTarget = new ReadOnlyObjectWrapper<>(this, "helpTarget");
+
     /**
      * The node whose snapshot and help markers are currently displayed.
      *
@@ -210,6 +185,8 @@ public class ContextHelpView extends Control {
         helpTarget.set(null);
     }
 
+    private final ObjectProperty<BiConsumer<Node, HelpMarker>> onMarkerClicked = new SimpleObjectProperty<>(this, "onMarkerClicked");
+
     /**
      * The optional callback invoked when a marker is clicked with the primary
      * mouse button. It receives the original live node followed by its marker.
@@ -228,6 +205,8 @@ public class ContextHelpView extends Control {
     public final void setOnMarkerClicked(BiConsumer<Node, HelpMarker> callback) {
         onMarkerClicked.set(callback);
     }
+
+    private final ObjectProperty<Predicate<Node>> traversalPredicate = new SimpleObjectProperty<>(this, "traversalPredicate");
 
     /**
      * An optional filter applied to each node when help is shown. Returning
@@ -249,6 +228,8 @@ public class ContextHelpView extends Control {
         traversalPredicate.set(predicate);
     }
 
+    private final SimpleStyleableBooleanProperty wrapped = new SimpleStyleableBooleanProperty(WRAPPED, this, "wrapped", true);
+
     /**
      * Whether the snapshot is surrounded by a colored border. This setting is
      * applied when {@link #showHelp(Node)} is called. CSS: {@code -fx-wrapped}.
@@ -267,26 +248,49 @@ public class ContextHelpView extends Control {
         this.wrapped.set(wrapped);
     }
 
+    private final SimpleStyleableObjectProperty<Paint> wrapBorderColor = new SimpleStyleableObjectProperty<>(WRAP_BORDER_COLOR, this, "wrapBorderColor", Color.GREY);
+
     /**
-     * The paint used behind a wrapped snapshot. This setting is applied when
-     * {@link #showHelp(Node)} is called. CSS: {@code -fx-wrap-paint}.
+     * The border paint of the wrapping StackPane. CSS: {@code -fx-wrap-border-color}.
      *
-     * @return the wrap paint property
+     * @return the wrapping border paint property
      */
-    public final ObjectProperty<Paint> wrapPaintProperty() {
-        return wrapPaint;
+    public final ObjectProperty<Paint> wrapBorderColorProperty() {
+        return wrapBorderColor;
     }
 
-    public final Paint getWrapPaint() {
-        return wrapPaint.get();
+    public final Paint getWrapBorderColor() {
+        return wrapBorderColor.get();
     }
 
-    public final void setWrapPaint(Paint wrapPaint) {
-        this.wrapPaint.set(wrapPaint);
+    public final void setWrapBorderColor(Paint paint) {
+        wrapBorderColor.set(paint);
     }
+
+    private final SimpleStyleableObjectProperty<Paint> wrapBackgroundColor = new SimpleStyleableObjectProperty<>(WRAP_BACKGROUND_COLOR, this, "wrapBackgroundColor", Color.WHITE);
 
     /**
-     * The insets around a wrapped snapshot, applied when help is next shown.
+     * The background paint behind the screenshot, visible through transparent
+     * pixels when wrapping is enabled. CSS: {@code -fx-wrap-background-color}.
+     *
+     * @return the wrapping background paint property
+     */
+    public final ObjectProperty<Paint> wrapBackgroundColorProperty() {
+        return wrapBackgroundColor;
+    }
+
+    public final Paint getWrapBackgroundColor() {
+        return wrapBackgroundColor.get();
+    }
+
+    public final void setWrapBackgroundColor(Paint paint) {
+        wrapBackgroundColor.set(paint);
+    }
+
+    private final SimpleStyleableObjectProperty<Insets> wrapInsets = new SimpleStyleableObjectProperty<>(WRAP_INSETS, this, "wrapInsets", new Insets(10));
+
+    /**
+     * The border widths around a wrapped snapshot, applied when help is next shown.
      * Negative values are treated as zero. CSS: {@code -fx-wrap-insets}.
      *
      * @return the snapshot wrapping insets
@@ -302,6 +306,8 @@ public class ContextHelpView extends Control {
     public final void setWrapInsets(Insets value) {
         wrapInsets.set(value);
     }
+
+    private final SimpleStyleableDoubleProperty snapshotScale = new SimpleStyleableDoubleProperty(SNAPSHOT_SCALE, this, "snapshotScale", .65);
 
     /**
      * The preferred fraction of the view used for the snapshot, limited to
@@ -322,6 +328,8 @@ public class ContextHelpView extends Control {
         snapshotScale.set(value);
     }
 
+    private final SimpleStyleableDoubleProperty reflectionFraction = new SimpleStyleableDoubleProperty(REFLECTION_FRACTION, this, "reflectionFraction", .45);
+
     /**
      * The reflected portion of the snapshot. CSS: {@code -fx-reflection-fraction}.
      *
@@ -338,6 +346,8 @@ public class ContextHelpView extends Control {
     public final void setReflectionFraction(double value) {
         reflectionFraction.set(value);
     }
+
+    private final SimpleStyleableDoubleProperty reflectionTopOffset = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OFFSET, this, "reflectionTopOffset", 20d);
 
     /**
      * The gap before the snapshot reflection. CSS: {@code -fx-reflection-top-offset}.
@@ -356,6 +366,8 @@ public class ContextHelpView extends Control {
         reflectionTopOffset.set(value);
     }
 
+    private final SimpleStyleableDoubleProperty reflectionTopOpacity = new SimpleStyleableDoubleProperty(REFLECTION_TOP_OPACITY, this, "reflectionTopOpacity", .25);
+
     /**
      * The opacity at the top of the reflection. CSS: {@code -fx-reflection-top-opacity}.
      *
@@ -373,6 +385,8 @@ public class ContextHelpView extends Control {
         reflectionTopOpacity.set(value);
     }
 
+    private final SimpleStyleableDoubleProperty reflectionBottomOpacity = new SimpleStyleableDoubleProperty(REFLECTION_BOTTOM_OPACITY, this, "reflectionBottomOpacity", 0d);
+
     /**
      * The opacity at the bottom of the reflection. CSS: {@code -fx-reflection-bottom-opacity}.
      *
@@ -389,6 +403,27 @@ public class ContextHelpView extends Control {
     public final void setReflectionBottomOpacity(double value) {
         reflectionBottomOpacity.set(value);
     }
+
+    private static final StyleablePropertyFactory<ContextHelpView> CSS =
+            new StyleablePropertyFactory<>(Control.getClassCssMetaData());
+    private static final CssMetaData<ContextHelpView, Boolean> WRAPPED =
+            CSS.createBooleanCssMetaData("-fx-wrapped", view -> view.wrapped, true);
+    private static final CssMetaData<ContextHelpView, Paint> WRAP_BORDER_COLOR =
+            CSS.createPaintCssMetaData("-fx-wrap-border-color", view -> view.wrapBorderColor, Color.GREY);
+    private static final CssMetaData<ContextHelpView, Paint> WRAP_BACKGROUND_COLOR =
+            CSS.createPaintCssMetaData("-fx-wrap-background-color", view -> view.wrapBackgroundColor, Color.WHITE);
+    private static final CssMetaData<ContextHelpView, Insets> WRAP_INSETS =
+            CSS.createInsetsCssMetaData("-fx-wrap-insets", view -> view.wrapInsets, new Insets(10));
+    private static final CssMetaData<ContextHelpView, Number> SNAPSHOT_SCALE =
+            CSS.createSizeCssMetaData("-fx-snapshot-scale", view -> view.snapshotScale, .65);
+    private static final CssMetaData<ContextHelpView, Number> REFLECTION_FRACTION =
+            CSS.createSizeCssMetaData("-fx-reflection-fraction", view -> view.reflectionFraction, .45);
+    private static final CssMetaData<ContextHelpView, Number> REFLECTION_TOP_OFFSET =
+            CSS.createSizeCssMetaData("-fx-reflection-top-offset", view -> view.reflectionTopOffset, 20);
+    private static final CssMetaData<ContextHelpView, Number> REFLECTION_TOP_OPACITY =
+            CSS.createSizeCssMetaData("-fx-reflection-top-opacity", view -> view.reflectionTopOpacity, .25);
+    private static final CssMetaData<ContextHelpView, Number> REFLECTION_BOTTOM_OPACITY =
+            CSS.createSizeCssMetaData("-fx-reflection-bottom-opacity", view -> view.reflectionBottomOpacity, 0);
 
     /**
      * Returns the CSS metadata supported by this class.
@@ -409,10 +444,6 @@ public class ContextHelpView extends Control {
      */
     public static class HelpMarker {
 
-        private final StringProperty title = new SimpleStringProperty(this, "title", "Title");
-        private final StringProperty description = new SimpleStringProperty(this, "description", "");
-        private final StringProperty url = new SimpleStringProperty(this, "url");
-
         /**
          * Constructs a new marker with the default settings.
          */
@@ -432,6 +463,8 @@ public class ContextHelpView extends Control {
             Objects.requireNonNull(targetNode, "targetNode").getProperties().put(HELP_CONTEXT_KEY, marker);
             return marker;
         }
+
+        private final StringProperty url = new SimpleStringProperty(this, "url");
 
         /**
          * The optional web link. If valid, a link icon is displayed.
@@ -457,6 +490,8 @@ public class ContextHelpView extends Control {
             return this;
         }
 
+        private final StringProperty title = new SimpleStringProperty(this, "title", "Title");
+
         /**
          * The marker title.
          *
@@ -481,6 +516,8 @@ public class ContextHelpView extends Control {
             return this;
         }
 
+        private final StringProperty description = new SimpleStringProperty(this, "description", "");
+
         /**
          * The marker description.
          *
@@ -504,7 +541,5 @@ public class ContextHelpView extends Control {
             this.description.set(description);
             return this;
         }
-
     }
-
 }

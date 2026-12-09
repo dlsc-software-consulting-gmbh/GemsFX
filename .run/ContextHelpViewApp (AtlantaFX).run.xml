@@ -1,7 +1,8 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="ContextHelpViewComplexApp" type="Application" factoryName="Application" nameIsGenerated="true">
-    <option name="MAIN_CLASS_NAME" value="com.dlsc.gemsfx.demo.ContextHelpViewComplexApp" />
+  <configuration default="false" name="ContextHelpViewApp (AtlantaFX)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.dlsc.gemsfx.demo.ContextHelpViewApp" />
     <module name="gemsfx-demo" />
+    <option name="VM_PARAMETERS" value="-Datlantafx=true" />
     <extension name="coverage">
       <pattern>
         <option name="PATTERN" value="com.dlsc.gemsfx.demo.*" />

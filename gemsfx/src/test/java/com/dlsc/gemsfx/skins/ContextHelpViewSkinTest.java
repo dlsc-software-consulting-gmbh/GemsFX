@@ -610,6 +610,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
     public void wrappingOptionsAreAppliedToSnapshot() {
         StackPane target = new StackPane();
         target.setStyle("-fx-background-color: red;");
+        HelpMarker.create(target);
         ContextHelpView pane = invoke(ContextHelpView::new);
         TestableSkin skin = invoke(() -> new TestableSkin(pane));
         runFx(() -> pane.setSkin(skin));
@@ -618,23 +619,62 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         runFx(() -> {
             pane.setWrapped(true);
             pane.setWrapInsets(new Insets(20, 40, 40, 20));
-            pane.setWrapPaint(Color.BLUE);
+            pane.setWrapBorderColor(Color.BLUE);
+            pane.setWrapBackgroundColor(Color.YELLOW);
             pane.showHelp(target);
             ImageView imageView = skin.imageView();
-            assertEquals((int) target.getLayoutBounds().getWidth() + 60, imageView.getImage().getWidth(), 0);
-            assertEquals(Color.BLUE, imageView.getImage().getPixelReader().getColor(0, 0));
+            assertEquals(target.getWidth(), imageView.getImage().getWidth(), 0);
+            StackPane wrapper = (StackPane) imageView.getParent();
+            assertEquals(Color.BLUE, wrapper.getBorder().getStrokes().get(0).getTopStroke());
+            assertEquals(Color.YELLOW, wrapper.getBackground().getFills().get(0).getFill());
+            javafx.scene.image.Image rendered = skin.renderWrapper();
             int right = 20 + (int) target.getWidth();
             int bottom = 20 + (int) target.getHeight();
-            assertEquals("Left wrapping inset", Color.BLUE, imageView.getImage().getPixelReader().getColor(19, 30));
-            assertEquals("Top wrapping inset", Color.BLUE, imageView.getImage().getPixelReader().getColor(30, 19));
+            assertEquals("Left wrapping inset", Color.BLUE, rendered.getPixelReader().getColor(19, 30));
+            assertEquals("Top wrapping inset", Color.BLUE, rendered.getPixelReader().getColor(30, 19));
             assertEquals("Content starts after the insets", Color.RED,
-                    imageView.getImage().getPixelReader().getColor(20, 20));
+                    rendered.getPixelReader().getColor(20, 20));
             assertEquals("Content extends to its bottom-right corner", Color.RED,
-                    imageView.getImage().getPixelReader().getColor(right - 1, bottom - 1));
+                    rendered.getPixelReader().getColor(right - 1, bottom - 1));
             assertEquals("Right wrapping inset", Color.BLUE,
-                    imageView.getImage().getPixelReader().getColor(right, 30));
+                    rendered.getPixelReader().getColor(right, 30));
             assertEquals("Bottom wrapping inset", Color.BLUE,
-                    imageView.getImage().getPixelReader().getColor(30, bottom));
+                    rendered.getPixelReader().getColor(30, bottom));
+            Timeline animation = (Timeline) skin.activeAnimation();
+            animation.stop();
+            animation.getOnFinished().handle(new ActionEvent());
+            pane.resize(420, 360);
+            pane.layout();
+            Bounds imageBounds = imageView.localToScene(imageView.getLayoutBounds());
+            Bounds markerBounds = skin.markerViews().get(0).localToScene(skin.markerViews().get(0).getLayoutBounds());
+            assertEquals("Marker must stay centered on the screenshot after resizing",
+                    imageBounds.getCenterX(), markerBounds.getCenterX(), .01);
+            assertEquals(imageBounds.getCenterY(), markerBounds.getCenterY(), .01);
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void wrapperBackgroundShowsThroughTransparentScreenshotAndPaintsUpdateLive() {
+        StackPane target = new StackPane();
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+        runFx(() -> {
+            pane.setWrapped(true);
+            pane.setWrapBorderColor(Color.BLUE);
+            pane.setWrapBackgroundColor(Color.YELLOW);
+            pane.showHelp(target);
+            javafx.scene.image.Image screenshot = skin.imageView().getImage();
+            assertEquals(0, screenshot.getPixelReader().getColor(100, 100).getOpacity(), 0);
+            assertEquals(Color.YELLOW, skin.renderWrapper().getPixelReader().getColor(100, 100));
+            pane.setWrapBackgroundColor(Color.GREEN);
+            pane.setWrapBorderColor(Color.RED);
+            javafx.scene.image.Image rendered = skin.renderWrapper();
+            assertEquals(Color.GREEN, rendered.getPixelReader().getColor(100, 100));
+            assertEquals(Color.RED, rendered.getPixelReader().getColor(5, 100));
+            assertSame("Paint changes must not retake the screenshot", screenshot, skin.imageView().getImage());
             pane.hideHelp();
         });
     }
@@ -652,9 +692,9 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         runFx(() -> {
             pane.setWrapped(true);
             pane.setWrapInsets(new Insets(10));
-            pane.setWrapPaint(Color.BLUE);
+            pane.setWrapBorderColor(Color.BLUE);
             pane.showHelp(target);
-            javafx.scene.image.PixelReader pixels = skin.imageView().getImage().getPixelReader();
+            javafx.scene.image.PixelReader pixels = skin.renderWrapper().getPixelReader();
             assertEquals(Color.BLUE, pixels.getColor(9, 60));
             assertEquals(Color.RED, pixels.getColor(10, 10));
             assertEquals(Color.RED, pixels.getColor(209, 109));
@@ -674,7 +714,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         runFx(() -> pane.setSkin(skin));
         layout(new StackPane(target, pane));
         runFx(() -> {
-            pane.setStyle("-fx-wrapped: true; -fx-wrap-paint: #123456;"
+            pane.setStyle("-fx-wrapped: true; -fx-wrap-border-color: #123456; -fx-wrap-background-color: #456789;"
                     + " -fx-wrap-insets: 5 10 15 20; -fx-snapshot-scale: 0.4;"
                     + " -fx-reflection-fraction: 0.3; -fx-reflection-top-opacity: 0.6;"
                     + " -fx-reflection-bottom-opacity: 0.2; -fx-reflection-top-offset: 7;");
@@ -682,16 +722,18 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.showHelp(target);
             ImageView image = skin.imageView();
             pane.setWrapInsets(new Insets(100));
-            assertEquals(target.getWidth() + 30, image.getImage().getWidth(), 0);
-            assertEquals(target.getHeight() + 20, image.getImage().getHeight(), 0);
-            assertEquals(Color.web("#123456"), image.getImage().getPixelReader().getColor(0, 0));
+            assertEquals(target.getWidth(), image.getImage().getWidth(), 0);
+            assertEquals(target.getHeight(), image.getImage().getHeight(), 0);
+            StackPane wrapper = (StackPane) image.getParent();
+            assertEquals(Color.web("#123456"), wrapper.getBorder().getStrokes().get(0).getTopStroke());
+            assertEquals(Color.web("#456789"), wrapper.getBackground().getFills().get(0).getFill());
             Timeline animation = (Timeline) skin.activeAnimation();
             animation.stop();
             animation.getOnFinished().handle(new ActionEvent());
             pane.layout();
             assertTrue(skin.hasMarkerAt(marker, 20 + target.getWidth() / 2, 5 + target.getHeight() / 2));
-            assertEquals(320, image.getFitWidth(), .01);
-            Reflection reflection = (Reflection) image.getEffect();
+            assertEquals(320, wrapper.getWidth(), .01);
+            Reflection reflection = (Reflection) wrapper.getEffect();
             assertEquals(.3, reflection.getFraction(), .001);
             assertEquals(.6, reflection.getTopOpacity(), .001);
             assertEquals(.2, reflection.getBottomOpacity(), .001);
@@ -700,7 +742,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.setStyle("-fx-snapshot-scale: 0.3; -fx-reflection-fraction: 0.1;");
             pane.applyCss();
             pane.layout();
-            assertEquals(240, image.getFitWidth(), .01);
+            assertEquals(240, wrapper.getWidth(), .01);
             assertEquals(.1, reflection.getFraction(), .001);
             pane.hideHelp();
         });
@@ -740,7 +782,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             assertEquals(90, label(textBox, "description").getMaxWidth(), .01);
             assertEquals(Color.web("#3498db"), label(textBox, "description").getTextFill());
             assertEquals(Color.web("#145678"), label(textBox, "title").getBackground().getFills().get(0).getFill());
-            assertTrue("The snapshot effect must be replaceable", skin.imageView().getEffect() instanceof DropShadow);
+            assertTrue("The snapshot effect must be replaceable", skin.imageView().getParent().getEffect() instanceof DropShadow);
             assertEquals(Color.web("#145678"), skin.markerPath().getStroke());
             assertEquals(5, skin.markerPath().getStrokeWidth(), .01);
             assertEquals(36, skin.markerViews().get(0).getWidth(), .01);
@@ -800,7 +842,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             animation.stop();
             animation.getOnFinished().handle(new ActionEvent());
             pane.layout();
-            assertEquals("CSS must not override a bound property", 400, skin.imageView().getFitWidth(), .01);
+            assertEquals("CSS must not override a bound property", 400, ((StackPane) skin.imageView().getParent()).getWidth(), .01);
             pane.snapshotScaleProperty().unbind();
             pane.setSnapshotScale(Double.NaN);
             pane.layout();
@@ -1070,7 +1112,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             animation.getOnFinished().handle(new ActionEvent());
             pane.layout();
             assertTrue("The annotation should appear above the snapshot",
-                    skin.textPane().getBoundsInParent().getMaxY() <= skin.imageView().getLayoutY());
+                    skin.textPane().getBoundsInParent().getMaxY() <= skin.imageView().getParent().getLayoutY());
             assertLineTouchesTitle(skin);
             assertCornerStrokeAligned(skin);
             VBox textBox = (VBox) skin.textPane().getContent();
@@ -1498,9 +1540,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
                 int count = 0;
                 do {
                     ImageView image = skin.imageView();
-                    assertPadded(pane, new BoundingBox(image.getLayoutX(), image.getLayoutY(),
-                            image.getFitWidth(), image.getFitHeight()));
-                    assertPadded(pane, image.getBoundsInParent());
+                    assertPadded(pane, image.getParent().getBoundsInParent());
                     if (size[0] == 140) {
                         assertTrue("The screenshot must shrink to leave room for marker handles",
                                 image.getFitWidth() <= 77);
@@ -1537,14 +1577,14 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.layout();
             pane.resize(35, 35);
             pane.layout();
-            assertFalse("The screenshot must be hidden when there is no padded area", skin.imageView().isVisible());
+            assertFalse("The screenshot must be hidden when there is no padded area", skin.imageView().getParent().isVisible());
             assertTrue("Markers must be hidden when there is no padded area", skin.visibleHelpNodes().isEmpty());
             pane.resize(63, 180);
             pane.layout();
-            assertFalse("The screenshot needs space beyond the marker handle", skin.imageView().isVisible());
+            assertFalse("The screenshot needs space beyond the marker handle", skin.imageView().getParent().isVisible());
             pane.resize(800, 600);
             pane.layout();
-            assertTrue("The screenshot must return after resizing", skin.imageView().isVisible());
+            assertTrue("The screenshot must return after resizing", skin.imageView().getParent().isVisible());
             assertEquals("The marker must return after resizing", 1, skin.visibleTextPanes().size());
             pane.hideHelp();
         });
@@ -1572,11 +1612,11 @@ public class ContextHelpViewSkinTest extends FxTestBase {
             pane.layout();
             pane.resize(85, 180);
             pane.layout();
-            assertFalse("The screenshot must be hidden if navigation cannot fit", skin.imageView().isVisible());
+            assertFalse("The screenshot must be hidden if navigation cannot fit", skin.imageView().getParent().isVisible());
             assertTrue("No help content should be shown without working navigation", skin.visibleHelpNodes().isEmpty());
             pane.resize(140, 180);
             pane.layout();
-            assertTrue(skin.imageView().isVisible());
+            assertTrue(skin.imageView().getParent().isVisible());
             assertTrue(skin.pageButton("help-next-page").getParent().isVisible());
             pane.hideHelp();
         });
@@ -1621,13 +1661,13 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         runFx(() -> {
             pane.showHelp(target);
             assertEquals(Animation.Status.RUNNING, skin.activeAnimation().getStatus());
-            assertPadded(pane, skin.imageView().getBoundsInParent());
+            assertPadded(pane, skin.imageView().getParent().getBoundsInParent());
             pane.resize(35, 35);
             pane.layout();
-            assertFalse(skin.imageView().isVisible());
+            assertFalse(skin.imageView().getParent().isVisible());
             pane.resize(800, 600);
             pane.layout();
-            assertTrue(skin.imageView().isVisible());
+            assertTrue(skin.imageView().getParent().isVisible());
             pane.hideHelp();
         });
     }
@@ -1721,6 +1761,25 @@ public class ContextHelpViewSkinTest extends FxTestBase {
 
         TestableSkin(ContextHelpView control) {
             super(control);
+            // Layout fixtures use bare screenshots unless a test enables wrapping.
+            control.setWrapped(false);
+        }
+
+        javafx.scene.image.Image renderWrapper() {
+            StackPane wrapper = (StackPane) imageView().getParent();
+            Node clip = wrapper.getClip();
+            javafx.scene.effect.Effect effect = wrapper.getEffect();
+            boolean visible = getSkinnable().isVisible();
+            getSkinnable().setVisible(true);
+            wrapper.setClip(null);
+            wrapper.setEffect(null);
+            try {
+                return wrapper.snapshot(null, null);
+            } finally {
+                wrapper.setClip(clip);
+                wrapper.setEffect(effect);
+                getSkinnable().setVisible(visible);
+            }
         }
 
         int markerViewCount() {
@@ -1752,9 +1811,7 @@ public class ContextHelpViewSkinTest extends FxTestBase {
         }
 
         ImageView imageView() {
-            return (ImageView) getChildren().stream()
-                    .filter(node -> node instanceof ImageView)
-                    .findFirst().get();
+            return (ImageView) getSkinnable().lookup(".snapshot-image");
         }
 
         Path markerPath() {
