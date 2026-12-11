@@ -307,13 +307,11 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
         if (clip == null) {
             return;
         }
-        if (node.hasProperties()) {
-            Object value = node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY);
-            if (value instanceof HelpMarker) {
-                Bounds visible = intersect(clip, node.localToScene(node.getLayoutBounds()));
-                if (visible != null) {
-                    markers.add(new MarkerTarget(node, (HelpMarker) value, target.sceneToLocal(visible)));
-                }
+        HelpMarker marker = HelpMarker.get(node);
+        if (marker != null) {
+            Bounds visible = intersect(clip, node.localToScene(node.getLayoutBounds()));
+            if (visible != null) {
+                markers.add(new MarkerTarget(node, marker, target.sceneToLocal(visible)));
             }
         }
         if (node instanceof Parent) {

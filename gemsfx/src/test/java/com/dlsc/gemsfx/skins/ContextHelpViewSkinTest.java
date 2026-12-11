@@ -59,6 +59,81 @@ import static org.junit.Assert.assertTrue;
 public class ContextHelpViewSkinTest extends FxTestBase {
 
     @Test
+    public void textPropertiesCreateTemporaryMarkersAndRefreshOnShow() {
+        StackPane target = new StackPane();
+        Region item = new Region();
+        target.getChildren().add(item);
+        item.getProperties().put("CONTEXT_HELP_TITLE", "Name");
+        item.getProperties().put("CONTEXT_HELP_DESCRIPTION", "Enter your name");
+        item.getProperties().put("CONTEXT_HELP_URL", "https://example.com");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            assertEquals(1, skin.markerViewCount());
+            HelpMarker marker = skin.markerViews().get(0).getMarker();
+            assertEquals("Name", marker.getTitle());
+            assertEquals("Enter your name", marker.getDescription());
+            assertEquals("https://example.com", marker.getUrl());
+            assertFalse(item.getProperties().containsKey(ContextHelpView.HELP_CONTEXT_KEY));
+
+            item.getProperties().put("CONTEXT_HELP_TITLE", "Updated name");
+            item.getProperties().remove("CONTEXT_HELP_URL");
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            HelpMarker refreshed = skin.markerViews().get(0).getMarker();
+            assertEquals("Updated name", refreshed.getTitle());
+            assertTrue(refreshed.getUrl() == null);
+            assertEquals("Name", marker.getTitle());
+
+            item.getProperties().put("CONTEXT_HELP_URL", 42);
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            assertTrue(skin.markerViews().get(0).getMarker().getUrl() == null);
+            item.getProperties().remove("CONTEXT_HELP_DESCRIPTION");
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            assertEquals(0, skin.markerViewCount());
+            pane.hideHelp();
+        });
+    }
+
+    @Test
+    public void explicitMarkerTakesPrecedenceOverTextProperties() {
+        StackPane target = new StackPane();
+        target.getProperties().put("CONTEXT_HELP_TITLE", "Fallback title");
+        target.getProperties().put("CONTEXT_HELP_DESCRIPTION", "Fallback description");
+        HelpMarker marker = HelpMarker.create(target).withTitle("Explicit title");
+        ContextHelpView pane = invoke(ContextHelpView::new);
+        TestableSkin skin = invoke(() -> new TestableSkin(pane));
+        runFx(() -> pane.setSkin(skin));
+        layout(new StackPane(target, pane));
+
+        runFx(() -> {
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            assertEquals(1, skin.markerViewCount());
+            assertSame(marker, skin.markerViews().get(0).getMarker());
+            target.getProperties().put(ContextHelpView.HELP_CONTEXT_KEY, "not a marker");
+            pane.showHelp(target);
+            finishSnapshot(skin);
+            assertEquals(1, skin.markerViewCount());
+            assertEquals("Fallback title", skin.markerViews().get(0).getMarker().getTitle());
+            pane.hideHelp();
+        });
+    }
+
+    private static void finishSnapshot(TestableSkin skin) {
+        Timeline animation = (Timeline) skin.activeAnimation();
+        animation.stop();
+        animation.getOnFinished().handle(new ActionEvent());
+    }
+
+    @Test
     public void wrappedSnapshotPaddingIsIncludedInMarkerLocation() {
         HelpMarker marker = new HelpMarker();
         ContextHelpViewSkin.MarkerView markerView = new ContextHelpViewSkin.MarkerView(

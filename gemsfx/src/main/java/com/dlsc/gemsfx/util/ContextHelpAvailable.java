@@ -14,8 +14,10 @@ import java.util.Objects;
 
 /**
  * Provides an observable indication of whether a node or any of its
- * descendants has a {@link ContextHelpView.HelpMarker}. Changes to the node tree and
- * its help markers are reflected automatically.
+ * descendants has a {@link ContextHelpView.HelpMarker} or String values for both
+ * {@link ContextHelpView#CONTEXT_HELP_TITLE} and
+ * {@link ContextHelpView#CONTEXT_HELP_DESCRIPTION}. Changes to the node tree and
+ * its help properties are reflected automatically.
  *
  * <p>Observing a tree requires an initial traversal and listeners on its nodes.
  * Adding or removing a subtree requires traversing that subtree. Observing
@@ -63,7 +65,7 @@ public final class ContextHelpAvailable {
      */
     public static boolean isHelpAvailable(Node node) {
         Objects.requireNonNull(node, "node");
-        if (node.hasProperties() && node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
+        if (ContextHelpView.HelpMarker.get(node) != null) {
             return true;
         }
         if (node instanceof Parent) {
@@ -78,6 +80,7 @@ public final class ContextHelpAvailable {
 
     private static final class ContextHelpAvailableProperty extends SimpleBooleanProperty {
 
+        // Count both sources independently so removing one preserves the other.
         private int markerCount;
         private final MapChangeListener<Object, Object> mapListener = change -> {
             if (ContextHelpView.HELP_CONTEXT_KEY.equals(change.getKey())) {
@@ -88,6 +91,19 @@ public final class ContextHelpAvailable {
                     markerCount++;
                 }
                 set(markerCount > 0);
+            } else if (ContextHelpView.CONTEXT_HELP_TITLE.equals(change.getKey())
+                    || ContextHelpView.CONTEXT_HELP_DESCRIPTION.equals(change.getKey())) {
+                String otherKey = ContextHelpView.CONTEXT_HELP_TITLE.equals(change.getKey())
+                        ? ContextHelpView.CONTEXT_HELP_DESCRIPTION : ContextHelpView.CONTEXT_HELP_TITLE;
+                if (change.getMap().get(otherKey) instanceof String) {
+                    if (change.wasRemoved() && change.getValueRemoved() instanceof String) {
+                        markerCount--;
+                    }
+                    if (change.wasAdded() && change.getValueAdded() instanceof String) {
+                        markerCount++;
+                    }
+                    set(markerCount > 0);
+                }
             }
         };
         private final WeakMapChangeListener<Object, Object> weakMapListener = new WeakMapChangeListener<>(mapListener);
@@ -115,6 +131,9 @@ public final class ContextHelpAvailable {
             if (node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
                 markerCount++;
             }
+            if (hasTextHelp(node)) {
+                markerCount++;
+            }
             if (node instanceof Parent) {
                 Parent parent = (Parent) node;
                 parent.getChildrenUnmodifiable().addListener(weakChildrenListener);
@@ -129,6 +148,9 @@ public final class ContextHelpAvailable {
             if (node.getProperties().get(ContextHelpView.HELP_CONTEXT_KEY) instanceof ContextHelpView.HelpMarker) {
                 markerCount--;
             }
+            if (hasTextHelp(node)) {
+                markerCount--;
+            }
             if (node instanceof Parent) {
                 Parent parent = (Parent) node;
                 parent.getChildrenUnmodifiable().removeListener(weakChildrenListener);
@@ -136,6 +158,11 @@ public final class ContextHelpAvailable {
                     unobserve(child);
                 }
             }
+        }
+
+        private boolean hasTextHelp(Node node) {
+            return node.getProperties().get(ContextHelpView.CONTEXT_HELP_TITLE) instanceof String
+                    && node.getProperties().get(ContextHelpView.CONTEXT_HELP_DESCRIPTION) instanceof String;
         }
     }
 }
