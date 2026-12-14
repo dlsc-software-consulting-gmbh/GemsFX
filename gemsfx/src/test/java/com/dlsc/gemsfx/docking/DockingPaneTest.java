@@ -941,6 +941,54 @@ public class DockingPaneTest extends FxTestBase {
     }
 
     @Test
+    public void menuButtonTracksMenuItemVisibilityAndListChanges() {
+        runFx(() -> {
+            Dockable dockable = dockable("a");
+            MenuItem first = new MenuItem("First");
+            MenuItem second = new MenuItem("Second");
+            first.setVisible(false);
+            second.setVisible(false);
+            dockable.getMenuItems().addAll(first, second);
+
+            DockingTab tab = new DockingTab(context(dockable), dockable);
+            MenuButton menu = (MenuButton) tab.lookup(".docking-tab-menu-button");
+            assertFalse(menu.isVisible());
+            assertFalse(menu.isManaged());
+
+            StackPane root = new StackPane(tab);
+            new Scene(root);
+            first.setVisible(true);
+            assertTrue(menu.isVisible());
+            assertTrue(menu.isManaged());
+            second.setVisible(true);
+            first.setVisible(false);
+            assertTrue(menu.isVisible());
+            assertTrue(menu.isManaged());
+
+            root.getChildren().clear();
+            dockable.getMenuItems().remove(second);
+            assertFalse(menu.isVisible());
+            assertFalse(menu.isManaged());
+            second.setVisible(false);
+            second.setVisible(true);
+            assertFalse(menu.isVisible());
+            assertFalse(menu.isManaged());
+
+            dockable.getMenuItems().add(second);
+            assertTrue(menu.isVisible());
+            assertTrue(menu.isManaged());
+            root.getChildren().add(tab);
+            assertEquals(List.of(first, second), menu.getItems());
+            second.setVisible(false);
+            assertFalse(menu.isVisible());
+            assertFalse(menu.isManaged());
+            dockable.getMenuItems().clear();
+            assertFalse(menu.isVisible());
+            assertFalse(menu.isManaged());
+        });
+    }
+
+    @Test
     public void menuButtonTracksItemsAndPrecedesHelpWithoutSelectingOrClosingItsDockable() {
         runFx(() -> {
             Dockable first = dockable("a");

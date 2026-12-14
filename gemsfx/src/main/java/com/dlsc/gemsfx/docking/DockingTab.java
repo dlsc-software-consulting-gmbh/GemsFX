@@ -4,12 +4,15 @@ import com.dlsc.gemsfx.util.AccessibilityUtil;
 import com.dlsc.gemsfx.util.ResourceBundleManager;
 import com.dlsc.gemsfx.util.ResourceBundleManager.BundleType;
 import javafx.animation.FadeTransition;
+import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.WeakChangeListener;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.geometry.VPos;
@@ -19,6 +22,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -168,7 +172,11 @@ public class DockingTab extends HBox {
         menu.setFocusTraversable(false);
         fillAvailableHeight(menu);
         menu.setGraphic(new FontIcon("bi-three-dots-vertical"));
-        menu.visibleProperty().bind(Bindings.isNotEmpty(dockable.getMenuItems()));
+        ObservableList<MenuItem> items = FXCollections.observableArrayList(
+                item -> new Observable[]{item.visibleProperty()});
+        Bindings.bindContent(items, dockable.getMenuItems());
+        menu.visibleProperty().bind(Bindings.createBooleanBinding(
+                () -> items.stream().anyMatch(MenuItem::isVisible), items));
         menu.managedProperty().bind(menu.visibleProperty());
         menu.setTooltip(new Tooltip(ResourceBundleManager.getString(BundleType.DOCKING_PANE, "tooltip.more", "More actions")));
         String menuPattern = ResourceBundleManager.getString(BundleType.DOCKING_PANE, "accessible.text.more", "Actions for {0}");
