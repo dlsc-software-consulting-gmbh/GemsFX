@@ -145,7 +145,11 @@ public class ContextHelpViewSkin extends SkinBase<ContextHelpView> {
 
         background = new StackPane();
         background.getStyleClass().add("background");
-        background.setOnMouseClicked(evt -> control.hideHelp());
+        background.setOnMouseClicked(evt -> {
+            if (evt.isStillSincePress()) {
+                control.hideHelp();
+            }
+        });
         previousPage = new Button();
         previousPage.getStyleClass().addAll("help-page-arrow", "help-previous-page");
         previousPage.setGraphic(new FontIcon(MaterialDesign.MDI_CHEVRON_LEFT));
