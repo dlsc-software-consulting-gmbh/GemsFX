@@ -245,6 +245,10 @@
                 <configuration>
                     <publishingServerId>central</publishingServerId>
                     <autoPublish>true</autoPublish>
+                    <excludeArtifacts>
+                        <excludeArtifact>gemsfx-demo</excludeArtifact>
+                        <excludeArtifact>gemsfx-showcase</excludeArtifact>
+                    </excludeArtifacts>
                 </configuration>
             </plugin>
 

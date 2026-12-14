@@ -38,6 +38,7 @@
 
     <properties>
         <main.class>com.dlsc.gemsfx.showcase.ShowcaseApp</main.class>
+        <maven.deploy.skip>true</maven.deploy.skip>
         <!-- Showcase module is not published; skip Central releasability enforcement -->
         <enforcer.skip>true</enforcer.skip>
         <devtoolsfx.version>1.0.1</devtoolsfx.version>
