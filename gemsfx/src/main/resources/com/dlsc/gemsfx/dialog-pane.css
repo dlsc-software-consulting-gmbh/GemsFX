@@ -16,7 +16,7 @@
 
 .dialog-pane > .content-pane > .glass-pane {
     -fx-background-color: black;
-    -fx-background-radius: 8px;
+    -fx-background-radius: 0;
 }
 
 .dialog-pane > .content-pane > .vbox {

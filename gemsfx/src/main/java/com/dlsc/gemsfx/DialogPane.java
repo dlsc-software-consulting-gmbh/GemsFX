@@ -55,12 +55,16 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
@@ -2433,6 +2437,28 @@ public class DialogPane extends StackPane {
             glassPane.fadeInOutProperty().bind(shell.fadeInOutProperty());
 
             getChildren().addAll(box, glassPane);
+
+            Region glassClip = new Region();
+            glassClip.layoutXProperty().bind(glassPane.layoutXProperty().negate());
+            glassClip.layoutYProperty().bind(glassPane.layoutYProperty().negate());
+            InvalidationListener updateClip = observable -> {
+                glassClip.resize(getWidth(), getHeight());
+                Background background = getBackground();
+                if (background == null || background.getFills().isEmpty()) {
+                    glassClip.setBackground(new Background(new BackgroundFill(Color.BLACK, CornerRadii.EMPTY, Insets.EMPTY)));
+                } else {
+                    List<BackgroundFill> fills = new ArrayList<>();
+                    for (BackgroundFill fill : background.getFills()) {
+                        fills.add(new BackgroundFill(Color.BLACK, fill.getRadii(), fill.getInsets()));
+                    }
+                    glassClip.setBackground(new Background(fills, null));
+                }
+            };
+            widthProperty().addListener(updateClip);
+            heightProperty().addListener(updateClip);
+            backgroundProperty().addListener(updateClip);
+            updateClip.invalidated(null);
+            glassPane.setClip(glassClip);
         }
 
         private void updateContentPaneStyleClasses() {

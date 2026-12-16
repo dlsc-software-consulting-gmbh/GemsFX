@@ -3,7 +3,11 @@ package com.dlsc.gemsfx;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import javafx.scene.control.ButtonType;
@@ -66,6 +70,55 @@ public class DialogPaneTest extends FxTestBase {
     public void getGlassPaneNotNull() {
         DialogPane pane = invoke(DialogPane::new);
         assertNotNull(pane.getGlassPane());
+    }
+
+    @Test
+    public void stackedDialogOverlayFollowsStyledCorners() {
+        DialogPane pane = layout(invoke(DialogPane::new));
+        runFx(() -> {
+            pane.setAnimateDialogs(false);
+            pane.setFadeInOut(false);
+            pane.showWarning("First", "First dialog");
+            pane.showWarning("Second", "Second dialog");
+            Pane content = (Pane) pane.getChildrenUnmodifiable().stream()
+                    .filter(node -> node.getStyleClass().contains("content-pane"))
+                    .findFirst().orElseThrow(AssertionError::new);
+            GlassPane overlay = (GlassPane) content.getChildren().stream()
+                    .filter(GlassPane.class::isInstance).findFirst().orElseThrow(AssertionError::new);
+            content.setStyle("-fx-background-color: white; -fx-background-radius: 0;");
+            pane.applyCss();
+            pane.layout();
+
+            SnapshotParameters parameters = new SnapshotParameters();
+            parameters.setFill(Color.TRANSPARENT);
+            WritableImage image = overlay.snapshot(parameters, null);
+            assertTrue(image.getPixelReader().getColor(1, 1).getOpacity() > 0.1);
+
+            content.setStyle("-fx-background-color: white; -fx-background-radius: 40px 0 0 0;");
+            pane.applyCss();
+            pane.layout();
+            image = overlay.snapshot(parameters, null);
+            int right = (int) image.getWidth() - 2;
+            assertEquals(0, image.getPixelReader().getColor(1, 1).getOpacity(), 0.01);
+            assertTrue(image.getPixelReader().getColor(right, 1).getOpacity() > 0.1);
+
+            content.setStyle("-fx-background-color: white; -fx-background-radius: 0 40px 0 0;");
+            pane.applyCss();
+            pane.layout();
+            image = overlay.snapshot(parameters, null);
+            assertTrue(image.getPixelReader().getColor(1, 1).getOpacity() > 0.1);
+            assertEquals(0, image.getPixelReader().getColor(right, 1).getOpacity(), 0.01);
+
+            content.setStyle("-fx-background-color: white; -fx-background-radius: 0; -fx-background-insets: 8;");
+            pane.applyCss();
+            content.resize(content.getWidth() + 40, content.getHeight() + 20);
+            content.layout();
+            image = overlay.snapshot(parameters, null);
+            right = (int) image.getWidth() - 2;
+            assertEquals(0, image.getPixelReader().getColor(1, 20).getOpacity(), 0.01);
+            assertTrue(image.getPixelReader().getColor(right - 10, 20).getOpacity() > 0.1);
+            assertEquals(0, image.getPixelReader().getColor(right, 20).getOpacity(), 0.01);
+        });
     }
 
     @Test
