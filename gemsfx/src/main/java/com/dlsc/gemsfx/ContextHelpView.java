@@ -58,8 +58,8 @@ import java.util.function.Predicate;
  * <thead><tr><th>Property</th><th>Default</th><th>Description</th></tr></thead>
  * <tbody>
  * <tr><td>{@code -fx-wrapped}</td><td>{@code true}</td><td>Show a border and background around the snapshot.</td></tr>
- * <tr><td>{@code -fx-wrap-border-color}</td><td>{@code white}</td><td>Wrapping border paint.</td></tr>
- * <tr><td>{@code -fx-wrap-background-color}</td><td>{@code transparent}</td><td>Paint behind the screenshot.</td></tr>
+ * <tr><td>{@code -fx-wrap-border-color}</td><td>{@code grey}</td><td>Wrapping border paint.</td></tr>
+ * <tr><td>{@code -fx-wrap-background-color}</td><td>{@code white}</td><td>Paint behind the screenshot.</td></tr>
  * <tr><td>{@code -fx-wrap-insets}</td><td>{@code 10 10 10 10}</td><td>Snapshot wrapping insets.</td></tr>
  * <tr><td>{@code -fx-snapshot-scale}</td><td>{@code 0.65}</td><td>Preferred fraction of the view occupied by the snapshot.</td></tr>
  * <tr><td>{@code -fx-reflection-fraction}</td><td>{@code 0.45}</td><td>Fraction of the image reflected.</td></tr>

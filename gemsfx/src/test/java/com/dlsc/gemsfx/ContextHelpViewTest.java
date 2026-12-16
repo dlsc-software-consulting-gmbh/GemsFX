@@ -85,8 +85,8 @@ public class ContextHelpViewTest extends FxTestBase {
         assertNotNull(pane.getSkin());
         assertNull(pane.getHelpTarget());
         assertTrue(pane.isWrapped());
-        assertEquals(Color.WHITE, pane.getWrapBorderColor());
-        assertEquals(Color.TRANSPARENT, pane.getWrapBackgroundColor());
+        assertEquals(Color.GREY, pane.getWrapBorderColor());
+        assertEquals(Color.WHITE, pane.getWrapBackgroundColor());
         assertEquals(AccessibleRole.PARENT, pane.getAccessibleRole());
     }
 
