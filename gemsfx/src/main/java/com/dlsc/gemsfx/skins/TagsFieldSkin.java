@@ -56,7 +56,6 @@ public class TagsFieldSkin<T> extends GemsSkinBase<TagsField<T>> {
         };
 
         flowPane.getStyleClass().add("flow-pane");
-        flowPane.prefWrapLengthProperty().bind(Bindings.createDoubleBinding(() -> flowPane.getWidth() - flowPane.getInsets().getLeft() - flowPane.getInsets().getRight(), flowPane.widthProperty(), flowPane.insetsProperty()));
 
         //FocusUtil.delegateFocus(field, flowPane);
 
@@ -86,6 +85,18 @@ public class TagsFieldSkin<T> extends GemsSkinBase<TagsField<T>> {
         register(field.getTags(), updateViewListener);
 
         updateView();
+    }
+
+    @Override
+    protected double computeMinHeight(double width, double topInset, double rightInset, double bottomInset, double leftInset) {
+        double contentWidth = width < 0 ? -1 : Math.max(0, width - leftInset - rightInset);
+        return topInset + flowPane.minHeight(contentWidth) + bottomInset;
+    }
+
+    @Override
+    protected double computePrefHeight(double width, double topInset, double rightInset, double bottomInset, double leftInset) {
+        double contentWidth = width < 0 ? -1 : Math.max(0, width - leftInset - rightInset);
+        return topInset + flowPane.prefHeight(contentWidth) + bottomInset;
     }
 
     private int leadSelection;
