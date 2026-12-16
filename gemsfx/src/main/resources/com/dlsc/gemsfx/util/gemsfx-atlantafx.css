@@ -1134,7 +1134,9 @@
 
 .search-field-list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected,
 .search-field-list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected:hover {
-    -fx-background-color: -color-bg-default;
+    -fx-background-color: -color-cell-bg-selected;
+    -fx-background-insets: 0;
+    -fx-text-fill: -color-cell-fg-selected;
 }
 
 .search-field-list-view > .placeholder > .label {
@@ -1146,6 +1148,10 @@
 
 .search-field-list-view .search-field-list-cell .text {
     -fx-fill: -color-fg-default;
+}
+
+.search-field-list-view .search-field-list-cell:filled:selected .text {
+    -fx-fill: -color-cell-fg-selected;
 }
 
 .search-field-list-view .search-field-list-cell .text.start {
