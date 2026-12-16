@@ -85,7 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ github.event.inputs.version }}
-        run: gh workflow run demo.yml --repo "$GITHUB_REPOSITORY" --ref "v$RELEASE_VERSION"
+        run: gh workflow run showcase.yml --repo "$GITHUB_REPOSITORY" --ref "v$RELEASE_VERSION"
 
       - name: 'JReleaser output'
         if: always()
