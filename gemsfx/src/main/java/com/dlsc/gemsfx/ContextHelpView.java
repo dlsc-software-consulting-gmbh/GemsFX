@@ -36,7 +36,10 @@ import java.util.function.Predicate;
  * An overlay that displays a snapshot of a target node with explanatory markers.
  * Call {@link #showHelp(Node)} with the node to snapshot. The pane discovers
  * {@link HelpMarker} instances stored under {@link #HELP_CONTEXT_KEY} in the
- * property maps of the target and its descendants.
+ * property maps of the target and its descendants. Alternatively, nodes can
+ * provide String values under {@link #CONTEXT_HELP_TITLE} and
+ * {@link #CONTEXT_HELP_DESCRIPTION}, with an optional {@link #CONTEXT_HELP_URL}.
+ * An explicitly attached marker takes precedence over these values.
  * Annotations are automatically arranged in lanes around the snapshot and
  * split into pages when necessary.
  *
@@ -105,6 +108,23 @@ public class ContextHelpView extends Control {
      * The node property key used to associate a {@link HelpMarker} with a node.
      */
     public static final String HELP_CONTEXT_KEY = "help.context";
+
+    /**
+     * The node property key for a String help title. A String description is
+     * also required when no explicit {@link HelpMarker} is attached.
+     */
+    public static final String CONTEXT_HELP_TITLE = "CONTEXT_HELP_TITLE";
+
+    /**
+     * The node property key for a String help description. A String title is
+     * also required when no explicit {@link HelpMarker} is attached.
+     */
+    public static final String CONTEXT_HELP_DESCRIPTION = "CONTEXT_HELP_DESCRIPTION";
+
+    /**
+     * The node property key for an optional String help URL.
+     */
+    public static final String CONTEXT_HELP_URL = "CONTEXT_HELP_URL";
 
     private FadeTransition fadeTransition;
 
@@ -462,6 +482,35 @@ public class ContextHelpView extends Control {
             HelpMarker marker = new HelpMarker();
             Objects.requireNonNull(targetNode, "targetNode").getProperties().put(HELP_CONTEXT_KEY, marker);
             return marker;
+        }
+
+        /**
+         * Resolves the help marker for a node. An explicit marker under
+         * {@link ContextHelpView#HELP_CONTEXT_KEY} takes precedence. Otherwise,
+         * String title and description values produce a new, unattached marker.
+         * Empty Strings are accepted; a missing or non-String URL is ignored.
+         *
+         * @param node the node to inspect
+         * @return the explicit or temporary marker, or null if help is absent
+         * @throws NullPointerException if {@code node} is null
+         */
+        public static HelpMarker get(Node node) {
+            Objects.requireNonNull(node, "node");
+            if (!node.hasProperties()) {
+                return null;
+            }
+            Object value = node.getProperties().get(HELP_CONTEXT_KEY);
+            if (value instanceof HelpMarker) {
+                return (HelpMarker) value;
+            }
+            Object title = node.getProperties().get(CONTEXT_HELP_TITLE);
+            Object description = node.getProperties().get(CONTEXT_HELP_DESCRIPTION);
+            if (title instanceof String && description instanceof String) {
+                Object url = node.getProperties().get(CONTEXT_HELP_URL);
+                return new HelpMarker().withTitle((String) title).withDescription((String) description)
+                        .withURL(url instanceof String ? (String) url : null);
+            }
+            return null;
         }
 
         private final StringProperty url = new SimpleStringProperty(this, "url");
