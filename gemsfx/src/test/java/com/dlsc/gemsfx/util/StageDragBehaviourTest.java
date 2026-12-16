@@ -16,18 +16,23 @@ import static org.junit.Assert.*;
 public class StageDragBehaviourTest extends FxTestBase {
 
     @Test
-    public void draggingAnyNodeMovesStageWithoutReplacingOrConsumingHandlers() {
+    public void draggingAnyNodeMovesStageAndConsumesMouseEvents() {
         runFx(() -> {
             Rectangle node = new Rectangle(100, 100);
             Stage stage = stageWith(node);
-            boolean[] handled = {false};
-            node.setOnMouseDragged(event -> handled[0] = true);
+            boolean[] handled = {false, false, false};
+            node.setOnMousePressed(event -> handled[0] = true);
+            node.setOnMouseDragged(event -> handled[1] = true);
+            node.setOnMouseReleased(event -> handled[2] = true);
             StageDragBehaviour.install(node);
 
             fire(node, MouseEvent.MOUSE_PRESSED, 120, 230, MouseButton.PRIMARY, true);
             fire(node, MouseEvent.MOUSE_DRAGGED, 160, 255, MouseButton.PRIMARY, true);
+            fire(node, MouseEvent.MOUSE_RELEASED, 160, 255, MouseButton.PRIMARY, false);
             assertPosition(stage, 140, 225);
-            assertTrue(handled[0]);
+            assertFalse(handled[0]);
+            assertFalse(handled[1]);
+            assertFalse(handled[2]);
         });
     }
 
@@ -36,12 +41,15 @@ public class StageDragBehaviourTest extends FxTestBase {
         runFx(() -> {
             Rectangle node = new Rectangle();
             Stage stage = stageWith(node);
+            boolean[] handled = {false};
+            node.setOnMousePressed(event -> handled[0] = true);
             StageDragBehaviour.install(node);
 
             fire(node, MouseEvent.MOUSE_DRAGGED, 160, 255, MouseButton.PRIMARY, true);
             fire(node, MouseEvent.MOUSE_PRESSED, 120, 230, MouseButton.SECONDARY, false);
             fire(node, MouseEvent.MOUSE_DRAGGED, 160, 255, MouseButton.SECONDARY, false);
             assertPosition(stage, 100, 200);
+            assertTrue(handled[0]);
         });
     }
 

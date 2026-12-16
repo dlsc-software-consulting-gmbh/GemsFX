@@ -18,7 +18,7 @@ import java.util.Objects;
  * Allows dragging a node's containing {@link Stage} with the primary mouse button.
  * The stage is resolved when a drag starts, so the behaviour can be installed before
  * the node is attached to a scene or window. Nodes in non-stage windows are ignored.
- * Event filters are used without consuming events or replacing existing handlers.
+ * Event filters consume qualifying mouse events without replacing existing handlers.
  *
  * <pre>{@code
  * StageDragBehaviour dragging = StageDragBehaviour.install(titleBar);
@@ -36,11 +36,7 @@ public class StageDragBehaviour {
     private final Node node;
     private final EventHandler<MouseEvent> mousePressedHandler = this::onMousePressed;
     private final EventHandler<MouseEvent> mouseDraggedHandler = this::onMouseDragged;
-    private final EventHandler<MouseEvent> mouseReleasedHandler = event -> {
-        if (event.getButton() == MouseButton.PRIMARY) {
-            clearDragState();
-        }
-    };
+    private final EventHandler<MouseEvent> mouseReleasedHandler = this::onMouseReleased;
     private final ChangeListener<Scene> sceneListener = (obs, oldScene, newScene) -> clearDragState();
     private final ChangeListener<Window> windowListener = (obs, oldWindow, newWindow) -> clearDragState();
     private final WeakChangeListener<Window> weakWindowListener = new WeakChangeListener<>(windowListener);
@@ -99,6 +95,7 @@ public class StageDragBehaviour {
             dragStartScreenY = event.getScreenY();
             dragStartStageX = draggedStage.getX();
             dragStartStageY = draggedStage.getY();
+            event.consume();
         }
     }
 
@@ -110,7 +107,17 @@ public class StageDragBehaviour {
         if (isEnabled() && event.isPrimaryButtonDown()) {
             draggedStage.setX(dragStartStageX + event.getScreenX() - dragStartScreenX);
             draggedStage.setY(dragStartStageY + event.getScreenY() - dragStartScreenY);
+            event.consume();
         } else {
+            clearDragState();
+        }
+    }
+
+    private void onMouseReleased(MouseEvent event) {
+        if (event.getButton() == MouseButton.PRIMARY) {
+            if (draggedStage != null) {
+                event.consume();
+            }
             clearDragState();
         }
     }

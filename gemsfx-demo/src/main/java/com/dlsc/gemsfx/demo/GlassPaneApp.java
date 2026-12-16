@@ -15,6 +15,7 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -34,6 +35,12 @@ public class GlassPaneApp extends GemApplication {
     @Override
     public void start(Stage stage) {
         super.start(stage);
+
+        glassPane.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.isStillSincePress()) {
+                glassPane.setHide(true);
+            }
+        });
 
         // no padding, the glass pane is supposed to cover the entire content area
         StackPane contentPane = new StackPane(createForm(), glassPane, createBusyIndicator());
