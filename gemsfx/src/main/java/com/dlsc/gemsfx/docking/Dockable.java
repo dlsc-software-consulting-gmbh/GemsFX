@@ -31,8 +31,7 @@ public class Dockable {
     private final ObjectProperty<BooleanSupplier> onCloseRequest = new SimpleObjectProperty<>(this, "onCloseRequest");
     private final ReadOnlyObjectWrapper<Node> graphic;
     private final Node content;
-    private final ObjectProperty<DockingSize> preferredDockingSize =
-            new SimpleObjectProperty<>(this, "preferredDockingSize");
+    private final ObjectProperty<DockingSize> preferredDockingSize = new SimpleObjectProperty<>(this, "preferredDockingSize");
     private DockingContext dockingContext;
     private final ObjectProperty<Node> toolbar = new SimpleObjectProperty<>(this, "toolbar");
     private final ObservableList<MenuItem> menuItems = FXCollections.observableArrayList();

@@ -8,6 +8,8 @@ import com.dlsc.gemsfx.util.AccessibilityUtil;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.StringBinding;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -171,6 +173,39 @@ final class DockingTabPane extends VBox {
             }
         }
         return null;
+    }
+
+    int tabGapAt(Point2D scenePoint) {
+        Point2D point = strip.sceneToLocal(scenePoint);
+        if (!strip.getLayoutBounds().contains(point)
+                || headerAccessory != null && headerAccessory.getBoundsInParent().contains(point)) {
+            return -1;
+        }
+        for (int i = 0; i < ids.size(); i++) {
+            Node title = titleOf(ids.get(i));
+            if (title != null && point.getX() < title.getBoundsInParent().getCenterX()) {
+                return i;
+            }
+        }
+        return ids.size();
+    }
+
+    boolean isTabStripNode(Node node) {
+        for (Node current = node; current != null; current = current.getParent()) {
+            if (current == strip) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Bounds tabGapBounds(int index) {
+        Node title = titleOf(ids.get(index == 0 ? 0 : index - 1));
+        return title.localToScene(title.getLayoutBounds());
+    }
+
+    String selectedDockableId() {
+        return selectedId;
     }
 
     private static Dockable find(DockingPane pane, String id) {

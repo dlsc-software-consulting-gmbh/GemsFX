@@ -586,6 +586,25 @@ public class DockingPane extends Control {
         return true;
     }
 
+    final boolean moveInsideAtTabIndex(String id, String targetId, int index) {
+        DockingTree sourceTree = treeFor(id);
+        DockingTree targetTree = treeFor(targetId);
+        if (groupOf(id) != groupOf(targetId)) {
+            Dockable dockable = removeDockableById(id);
+            insertDockableRelativeTo(targetId, dockable, DockingPosition.CENTER, null, index);
+        } else {
+            int previous = groupOf(id).getDockableIds().indexOf(id);
+            sourceTree.moveTab(id, index > previous ? index - 1 : index);
+            sourceTree.select(id);
+            if (targetTree == tree) {
+                layoutRoot.set(tree.snapshot());
+            }
+            publishFloatingGroups();
+            activeDockable.set(dockablesById.get(id));
+        }
+        return true;
+    }
+
     final boolean canMoveInsideToPaneEdge(String id, DockingPosition edge) {
         return floatingState(id) != null || tree.canMoveToPaneEdge(id, edge);
     }
@@ -619,8 +638,16 @@ public class DockingPane extends Control {
     }
 
     final void insertDockableRelativeTo(String targetId, Dockable dockable, DockingPosition position, DockingSize size) {
+        insertDockableRelativeTo(targetId, dockable, position, size, -1);
+    }
+
+    final void insertDockableRelativeTo(String targetId, Dockable dockable, DockingPosition position,
+                                        DockingSize size, int index) {
         DockingTree targetTree = treeFor(targetId);
         targetTree.insertRelativeTo(targetId, dockable, position, 0.5);
+        if (index >= 0) {
+            targetTree.moveTab(dockable.getId(), index);
+        }
         dockablesById.put(dockable.getId(), dockable);
         if (targetTree == tree) {
             applyDockingSize(dockable.getId(), targetId, position, size);
