@@ -79,6 +79,7 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
     private boolean synchronizingFocus;
     private final Region dropLeafPreview = previewRegion("docking-drop-leaf-preview");
     private final Region dropZonePreview = previewRegion("docking-drop-zone-preview");
+    private final Region tabInsertionPreview = previewRegion("docking-tab-insertion-preview");
     private final Map<DockingPosition, StackPane> paneEdgeTargets = new EnumMap<>(DockingPosition.class);
     // Eagerly validate snapshots even when divider synchronization skips rebuilding.
     private final ChangeListener<DockingLayoutNode> layoutListener = (obs, oldLayout, newLayout) -> {
@@ -157,6 +158,10 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
         });
         registerChangeListener(pane.getDockingContext().tabFactoryProperty(), obs -> rebuild());
         registerChangeListener(pane.getDockingContext().tabPaneHeaderFactoryProperty(), obs -> rebuild());
+        registerChangeListener(pane.getDockingContext().tabAreaDropEnabledProperty(), obs -> {
+            clearDropPreview();
+            hidePaneEdgeTargets();
+        });
         registerChangeListener(pane.floatingGroupsProperty(), obs -> updateFloatingGroups());
         pane.maximizedDockableProperty().addListener(maximizedListener);
         registerChangeListener(pane.sceneProperty(), obs -> observeFocusScene(pane.getScene()));
@@ -389,7 +394,7 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
             floatingLayer.getChildren().add(frame);
         }
         host.getChildren().add(floatingLayer);
-        host.getChildren().addAll(dropLeafPreview, dropZonePreview);
+        host.getChildren().addAll(dropLeafPreview, dropZonePreview, tabInsertionPreview);
         host.getChildren().addAll(paneEdgeTargets.values());
         getChildren().setAll(host);
         clearDropPreview();
@@ -817,6 +822,18 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
             return;
         }
         boolean wholeGroup = isTabGroupDrag(event);
+        TabDropTarget tabTarget = resolveTabDropTarget(event);
+        if (tabTarget != null) {
+            hidePaneEdgeTargets();
+            if (canDropAtTabIndex(tabTarget, draggedId, wholeGroup)) {
+                showTabInsertionPreview(tabTarget);
+                event.acceptTransferModes(TransferMode.MOVE);
+            } else {
+                clearDropPreview();
+            }
+            event.consume();
+            return;
+        }
         showPaneEdgeTargets(draggedId, wholeGroup);
         if (pane.getLayoutRoot() instanceof DockingLayoutNode.Empty && isInsidePane(event)
                 && (wholeGroup
@@ -893,6 +910,20 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
             return;
         }
         boolean wholeGroup = isTabGroupDrag(event);
+        TabDropTarget tabTarget = resolveTabDropTarget(event);
+        if (tabTarget != null) {
+            boolean moved = wholeGroup
+                    ? pane.getDockingContext().moveTabGroupAtTabIndex(pane, draggedId, tabTarget.targetId(), tabTarget.index)
+                    : pane.getDockingContext().moveDockableAtTabIndex(pane, draggedId, tabTarget.targetId(), tabTarget.index);
+            if (!moved) {
+                recordUnsuccessfulDrop(draggedId);
+            }
+            event.setDropCompleted(moved);
+            event.consume();
+            clearDropPreview();
+            hidePaneEdgeTargets();
+            return;
+        }
         showPaneEdgeTargets(draggedId, wholeGroup);
         DockingPosition paneEdge = resolvePaneEdgeTarget(event.getX(), event.getY());
         boolean moved;
@@ -934,6 +965,14 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
             event.consume();
             return;
         }
+        TabDropTarget tabTarget = resolveTabDropTarget(event);
+        if (tabTarget != null) {
+            hidePaneEdgeTargets();
+            showTabInsertionPreview(tabTarget);
+            event.acceptTransferModes(TransferMode.COPY, TransferMode.MOVE);
+            event.consume();
+            return;
+        }
         showPaneEdgeTargets(null);
         DockingPosition paneEdge = resolvePaneEdgeTarget(event.getX(), event.getY());
         if (paneEdge != null) {
@@ -965,6 +1004,12 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
                 event.setDropCompleted(false);
                 return;
             }
+            TabDropTarget tabTarget = resolveTabDropTarget(event);
+            if (tabTarget != null) {
+                event.setDropCompleted(pane.getDockingContext()
+                        .dropDockableAtTabIndex(pane, event, tabTarget.targetId(), tabTarget.index).isPresent());
+                return;
+            }
             showPaneEdgeTargets(null);
             DockingPosition paneEdge = resolvePaneEdgeTarget(event.getX(), event.getY());
             boolean dropped;
@@ -994,6 +1039,54 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
             }
         }
         return false;
+    }
+
+    private TabDropTarget resolveTabDropTarget(DragEvent event) {
+        if (!getSkinnable().getDockingContext().isTabAreaDropEnabled()) {
+            return null;
+        }
+        Point2D point = getSkinnable().localToScene(event.getX(), event.getY());
+        Node picked = intersectedNode(event);
+        for (DockingTabPane tabs : tabGroups) {
+            if (picked != null && !tabs.isTabStripNode(picked)) {
+                continue;
+            }
+            int index = tabs.tabGapAt(point);
+            if (index >= 0) {
+                return new TabDropTarget(tabs, index);
+            }
+        }
+        return null;
+    }
+
+    private boolean canDropAtTabIndex(TabDropTarget target, String id, boolean wholeGroup) {
+        DockingPane pane = getSkinnable();
+        return wholeGroup
+                ? pane.getDockingContext().canMoveTabGroup(pane, id, target.targetId(), DockingPosition.CENTER)
+                : pane.getDockingContext().canMoveDockableToTabIndex(pane, id, target.targetId(), target.index);
+    }
+
+    private void showTabInsertionPreview(TabDropTarget target) {
+        clearDropPreview();
+        Bounds bounds = host.sceneToLocal(target.tabs.tabGapBounds(target.index));
+        double x = target.index == 0 ? bounds.getMinX() : bounds.getMaxX();
+        x = Math.max(0, Math.min(x - 1.5, host.getWidth() - 3));
+        tabInsertionPreview.resizeRelocate(x, bounds.getMinY(), 3, bounds.getHeight());
+        tabInsertionPreview.setVisible(true);
+    }
+
+    private static final class TabDropTarget {
+        private final DockingTabPane tabs;
+        private final int index;
+
+        private TabDropTarget(DockingTabPane tabs, int index) {
+            this.tabs = tabs;
+            this.index = index;
+        }
+
+        private String targetId() {
+            return tabs.selectedDockableId();
+        }
     }
 
     private boolean isInsidePane(DragEvent event) {
@@ -1405,6 +1498,7 @@ public class DockingPaneSkin extends SkinBase<DockingPane> {
     }
 
     private void clearDropPreview() {
+        tabInsertionPreview.setVisible(false);
         dropLeafPreview.setVisible(false);
         dropZonePreview.setVisible(false);
         dropZonePreview.getStyleClass().removeAll(DROP_ZONE_STYLES);

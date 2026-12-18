@@ -224,6 +224,29 @@ public class DockingContext {
         dockingEnabled.set(enabled);
     }
 
+    private final BooleanProperty tabAreaDropEnabled = new SimpleBooleanProperty(this, "tabAreaDropEnabled", true);
+
+    /**
+     * Enables dropping existing dockables and accepted external objects into the tab strip,
+     * inserting them before, between, or after tabs. The default is {@code true}.
+     * Existing docking restrictions and the external drop predicate and factory still apply.
+     * Disabling this property restores standard docking drop zones over the tab strip and
+     * does not restrict programmatic indexed moves.
+     *
+     * @return the tab-area-drop-enabled property
+     */
+    public final BooleanProperty tabAreaDropEnabledProperty() {
+        return tabAreaDropEnabled;
+    }
+
+    public final boolean isTabAreaDropEnabled() {
+        return tabAreaDropEnabled.get();
+    }
+
+    public final void setTabAreaDropEnabled(boolean enabled) {
+        tabAreaDropEnabled.set(enabled);
+    }
+
     private final BooleanProperty floatingEnabled = new SimpleBooleanProperty(this, "floatingEnabled", true);
 
     /**
@@ -400,6 +423,35 @@ public class DockingContext {
 
     private Optional<Dockable> dropDockableInternal(DockingPane pane, DragEvent event,
                                                    String targetId, DockingPosition position) {
+        return dropDockableInternal(pane, event, targetId, position, -1);
+    }
+
+    /**
+     * Creates an external dockable at a gap in the target tab group.
+     *
+     * @param pane the destination pane in this context
+     * @param event the external drop event
+     * @param targetId a dockable in the destination group
+     * @param index the gap index, from zero through the current number of tabs
+     * @return the created dockable, or empty if the drop or gap is invalid
+     */
+    public final Optional<Dockable> dropDockableAtTabIndex(DockingPane pane, DragEvent event,
+                                                          String targetId, int index) {
+        requireFxThread();
+        if (!isValidTabIndex(pane, targetId, index)) {
+            return Optional.empty();
+        }
+        return withSelectionUpdates(() -> dropDockableInternal(pane, event, targetId, DockingPosition.CENTER, index));
+    }
+
+    private boolean isValidTabIndex(DockingPane pane, String targetId, int index) {
+        return pane != null && pane.getDockingContext() == this && paneIdByPane.containsKey(pane)
+                && pane.containsDockable(targetId) && index >= 0
+                && index <= pane.tabGroupSnapshot(targetId).getDockableIds().size();
+    }
+
+    private Optional<Dockable> dropDockableInternal(DockingPane pane, DragEvent event,
+                                                   String targetId, DockingPosition position, int index) {
         requireFxThread();
         Objects.requireNonNull(event, "event must not be null");
         if (pane == null || pane.getDockingContext() != this || !paneIdByPane.containsKey(pane)) {
@@ -444,7 +496,7 @@ public class DockingContext {
         dockables.add(dockable);
         try {
             if (targetId != null) {
-                pane.insertDockableRelativeTo(targetId, dockable, position);
+                pane.insertDockableRelativeTo(targetId, dockable, position, dockable.getPreferredDockingSize(), index);
             } else if (position == DockingPosition.CENTER) {
                 pane.insertDockableAtPaneEdge(dockable, DockingPosition.LEFT);
             } else {
@@ -1022,6 +1074,26 @@ public class DockingContext {
      * @return {@code true} if the move completed, or {@code false} without changes for an invalid target
      */
     public final boolean moveTabGroup(DockingPane targetPane, String id, String targetId, DockingPosition position) {
+        return moveTabGroupInternal(targetPane, id, targetId, position, -1);
+    }
+
+    /**
+     * Moves a whole tab group to a gap in another group, preserving its tab order and selection.
+     *
+     * @param targetPane the destination pane in this context
+     * @param id a dockable in the source group
+     * @param targetId a dockable in the destination group
+     * @param index the gap index before insertion
+     * @return whether the move completed
+     */
+    public final boolean moveTabGroupAtTabIndex(DockingPane targetPane, String id, String targetId, int index) {
+        requireFxThread();
+        return isValidTabIndex(targetPane, targetId, index)
+                && withSelectionUpdates(() -> moveTabGroupInternal(targetPane, id, targetId, DockingPosition.CENTER, index));
+    }
+
+    private boolean moveTabGroupInternal(DockingPane targetPane, String id, String targetId,
+                                         DockingPosition position, int index) {
         if (!canMoveTabGroup(targetPane, id, targetId, position)) {
             return false;
         }
@@ -1035,9 +1107,9 @@ public class DockingContext {
             moved = withSelectionUpdates(() -> moveDockableToPaneEdgeInternal(targetPane, first,
                     position == DockingPosition.CENTER ? DockingPosition.LEFT : position, size));
         } else {
-            moved = withSelectionUpdates(() -> moveDockableInternal(targetPane, first, targetId, position, size));
+            moved = withSelectionUpdates(() -> moveDockableInternal(targetPane, first, targetId, position, size, index));
         }
-        if (!moved || !moveRemainingTabs(source, sourceGroup, targetPane, group)) {
+        if (!moved || !moveRemainingTabs(source, sourceGroup, targetPane, group, index)) {
             return false;
         }
         targetPane.resizeDockedGroup(first, targetId, position, size);
@@ -1046,6 +1118,11 @@ public class DockingContext {
 
     private boolean moveRemainingTabs(DockingPane sourcePane, DockingTabGroup sourceGroup,
                                       DockingPane targetPane, DockingLayoutNode.Tabs group) {
+        return moveRemainingTabs(sourcePane, sourceGroup, targetPane, group, -1);
+    }
+
+    private boolean moveRemainingTabs(DockingPane sourcePane, DockingTabGroup sourceGroup,
+                                      DockingPane targetPane, DockingLayoutNode.Tabs group, int index) {
         List<String> ids = group.getDockableIds();
         DockingTabGroup targetGroup = targetPane.groupOf(ids.get(0));
         if (targetGroup == null || dockablePaneById.get(ids.get(0)) != targetPane) {
@@ -1062,7 +1139,8 @@ public class DockingContext {
                     return false;
                 }
             }
-            if (!moveDockable(targetPane, ids.get(i), ids.get(0), DockingPosition.CENTER)) {
+            if (!(index < 0 ? moveDockable(targetPane, ids.get(i), ids.get(0), DockingPosition.CENTER)
+                    : moveDockableAtTabIndex(targetPane, ids.get(i), ids.get(0), index + i))) {
                 return false;
             }
         }
@@ -1116,6 +1194,44 @@ public class DockingContext {
                 preferredDockingSize(draggedId)));
     }
 
+    /**
+     * Tests an existing dockable's move to a tab-strip gap, including reordering in its own group.
+     *
+     * @param targetPane the destination pane in this context
+     * @param id the source dockable ID
+     * @param targetId a dockable in the destination group
+     * @param index the gap index before removing the source tab
+     * @return whether the move is valid
+     */
+    public final boolean canMoveDockableToTabIndex(DockingPane targetPane, String id, String targetId, int index) {
+        requireFxThread();
+        DockingPane source = dockablePaneById.get(id);
+        if (!isValidTabIndex(targetPane, targetId, index) || source == null
+                || source.getMaximizedDockable() != null || targetPane.getMaximizedDockable() != null) {
+            return false;
+        }
+        return source == targetPane && source.groupOf(id) == targetPane.groupOf(targetId)
+                || canMoveDockable(targetPane, id, targetId, DockingPosition.CENTER);
+    }
+
+    /**
+     * Moves and selects a dockable at a tab-strip gap. For a move within the same group the gap
+     * is measured before removing the source tab.
+     *
+     * @param targetPane the destination pane in this context
+     * @param id the source dockable ID
+     * @param targetId a dockable in the destination group
+     * @param index the gap index before insertion
+     * @return whether the move completed
+     */
+    public final boolean moveDockableAtTabIndex(DockingPane targetPane, String id, String targetId, int index) {
+        if (!canMoveDockableToTabIndex(targetPane, id, targetId, index)) {
+            return false;
+        }
+        return withSelectionUpdates(() -> moveDockableInternal(targetPane, id, targetId,
+                DockingPosition.CENTER, preferredDockingSize(id), index));
+    }
+
     private DockingSize preferredDockingSize(String id) {
         requireFxThread();
         Dockable dockable = dockablesById.get(id);
@@ -1124,8 +1240,14 @@ public class DockingContext {
 
     private boolean moveDockableInternal(DockingPane targetPane, String draggedId, String targetId,
                                          DockingPosition position, DockingSize size) {
+        return moveDockableInternal(targetPane, draggedId, targetId, position, size, -1);
+    }
+
+    private boolean moveDockableInternal(DockingPane targetPane, String draggedId, String targetId,
+                                         DockingPosition position, DockingSize size, int index) {
         requireFxThread();
-        if (!canMoveDockable(targetPane, draggedId, targetId, position)) {
+        if (!(index < 0 ? canMoveDockable(targetPane, draggedId, targetId, position)
+                : canMoveDockableToTabIndex(targetPane, draggedId, targetId, index))) {
             return false;
         }
 
@@ -1134,7 +1256,8 @@ public class DockingContext {
             Dockable dockable = dockablesById.get(draggedId);
             DockingLayoutNode.Tabs before = targetPane.tabGroupSnapshot(draggedId);
             boolean sameGroup = position == DockingPosition.CENTER && before.getDockableIds().contains(targetId);
-            boolean moved = targetPane.moveInside(draggedId, targetId, position, size);
+            boolean moved = index < 0 ? targetPane.moveInside(draggedId, targetId, position, size)
+                    : targetPane.moveInsideAtTabIndex(draggedId, targetId, index);
             if (moved && (!sameGroup || !before.getDockableIds().equals(
                     targetPane.tabGroupSnapshot(draggedId).getDockableIds()))) {
                 fireDockingEvent(new DockingEvent(this, DockingEvent.MOVED, dockable, sourcePane, targetPane));
@@ -1146,7 +1269,7 @@ public class DockingContext {
             return false;
         }
         dockablePaneById.put(draggedId, targetPane);
-        targetPane.insertDockableRelativeTo(targetId, dockable, position, size);
+        targetPane.insertDockableRelativeTo(targetId, dockable, position, size, index);
         closeFloatingStageIfEmpty(sourcePane);
         fireDockingEvent(new DockingEvent(this, DockingEvent.MOVED, dockable, sourcePane, targetPane));
         return true;

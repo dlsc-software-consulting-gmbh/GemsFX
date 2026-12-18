@@ -179,6 +179,10 @@
     -fx-opacity: 0.18;
 }
 
+.docking-pane .docking-tab-insertion-preview {
+    -fx-background-color: -fx-accent;
+}
+
 .docking-pane .docking-pane-edge-target {
     -fx-background-color: -fx-control-inner-background;
     -fx-background-radius: 5;
