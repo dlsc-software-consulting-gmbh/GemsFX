@@ -25,7 +25,7 @@ public class DockingPaneFactoryTest extends FxTestBase {
     }
 
     private static DockingContext context() {
-        return new DockingContext(id -> Optional.of(new Dockable(id, id, new Label())), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Label())), pane -> {
             Stage stage = new Stage();
             stage.setScene(new Scene(pane));
             return stage;

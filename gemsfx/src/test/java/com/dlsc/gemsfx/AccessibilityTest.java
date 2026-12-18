@@ -94,7 +94,7 @@ public class AccessibilityTest extends FxTestBase {
         map.put("SimpleFilterView", SimpleFilterView::new);
         map.put("ScreensView", ScreensView::new);
         map.put("Skeleton", Skeleton::new);
-        map.put("DockingPane", () -> new DockingContext(id -> java.util.Optional.empty(), pane -> null).createPane());
+        map.put("DockingPane", () -> new DockingContext((creationPane, id) -> java.util.Optional.empty(), pane -> null).createPane());
         map.put("IntroductionOverlay", IntroductionOverlay::new);
 
         return map;

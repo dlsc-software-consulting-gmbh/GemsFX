@@ -50,7 +50,7 @@ public class DockingContextTest extends FxTestBase {
         try {
             runFx(() -> {
                 DockingContext context = new DockingContext(
-                        id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                        (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
                 DockingPane pane = context.createPane();
                 context.openDockable(pane, "a", DockingPosition.CENTER);
                 context.openDockable(pane, "b", DockingPosition.CENTER);
@@ -91,7 +91,7 @@ public class DockingContextTest extends FxTestBase {
     public void closingALoneActiveTabKeepsTheSelectionOfOtherGroups() {
         runFx(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
             DockingPane pane = context.createPane();
             context.openDockable(pane, "b1", DockingPosition.CENTER);
             context.openDockable(pane, "b2", DockingPosition.CENTER);
@@ -112,7 +112,7 @@ public class DockingContextTest extends FxTestBase {
     public void requestCloseAllLeavesEverythingOpenWhenOneDockableVetoes() {
         runFx(() -> {
             List<String> disposed = new ArrayList<>();
-            DockingContext context = new DockingContext(id -> Optional.of(new Dockable(id, id, new Label(id)) {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id)) {
                 @Override
                 protected void dispose() {
                     disposed.add(getId());
@@ -152,7 +152,7 @@ public class DockingContextTest extends FxTestBase {
     };
 
     private static DockableFactory factoryFor(Dockable dockable, AtomicInteger calls) {
-        return id -> {
+        return (creationPane, id) -> {
             calls.incrementAndGet();
             return id.equals(dockable.getId()) ? Optional.of(dockable) : Optional.empty();
         };
@@ -162,7 +162,7 @@ public class DockingContextTest extends FxTestBase {
     public void disablingDockingInteractionsDoesNotDisableProgrammaticMoves() {
         invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
             DockingPane source = context.createPane();
             context.openDockable(source, "a", DockingPosition.CENTER);
             context.openDockable(source, "b", DockingPosition.CENTER);
@@ -187,7 +187,7 @@ public class DockingContextTest extends FxTestBase {
     public void movingTabGroupMergesInOrderAndPreservesItsSelection() {
         invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
             DockingPane source = context.createPane();
             for (String id : List.of("a", "b", "c")) {
                 context.openDockable(source, id, DockingPosition.CENTER);
@@ -220,7 +220,7 @@ public class DockingContextTest extends FxTestBase {
                     DockingPosition.TOP, DockingPosition.BOTTOM)) {
                 for (boolean paneEdge : List.of(false, true)) {
                     DockingContext context = new DockingContext(
-                            id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                            (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
                     DockingPane pane = context.createPane();
                     context.openDockable(pane, "a", DockingPosition.CENTER);
                     context.openDockable(pane, "b", DockingPosition.CENTER);
@@ -257,13 +257,13 @@ public class DockingContextTest extends FxTestBase {
     public void tabGroupRejectsOwnGroupAndForeignTargetsButCanMoveIntoAnEmptyPane() {
         invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), STAGE_FACTORY);
             DockingPane source = context.createPane();
             context.openDockable(source, "a", DockingPosition.CENTER);
             context.openDockable(source, "b", DockingPosition.CENTER);
             source.selectDockable("a");
             DockingLayoutNode before = source.getLayoutRoot();
-            DockingPane foreign = new DockingContext(id -> Optional.empty(), STAGE_FACTORY).createPane();
+            DockingPane foreign = new DockingContext((creationPane, id) -> Optional.empty(), STAGE_FACTORY).createPane();
 
             assertFalse(context.canMoveTabGroup(source, "a", "b", DockingPosition.CENTER));
             assertFalse(context.moveTabGroup(source, "a", "b", DockingPosition.LEFT));
@@ -284,7 +284,7 @@ public class DockingContextTest extends FxTestBase {
     @Test
     public void contextStoresFactoriesAndCreatesAttachedPanes() {
         invoke(() -> {
-            DockableFactory dockableFactory = id -> Optional.empty();
+            DockableFactory dockableFactory = (creationPane, id) -> Optional.empty();
             AtomicInteger stageCalls = new AtomicInteger();
             DockingStageFactory stageFactory = pane -> {
                 stageCalls.incrementAndGet();
@@ -309,7 +309,7 @@ public class DockingContextTest extends FxTestBase {
             AtomicInteger calls = new AtomicInteger();
             Dockable editor = new Dockable("editor:main", "Editor", new Label());
             Dockable other = new Dockable("other", "Other", new Label());
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 calls.incrementAndGet();
                 return Optional.of(id.equals("other") ? other : editor);
             }, STAGE_FACTORY);
@@ -334,7 +334,7 @@ public class DockingContextTest extends FxTestBase {
             AtomicInteger calls = new AtomicInteger();
             Dockable editor = new Dockable("editor:main", "Editor", new Label());
             DockingContext context = new DockingContext(factoryFor(editor, calls), STAGE_FACTORY);
-            DockingContext foreign = new DockingContext(id -> Optional.empty(), STAGE_FACTORY);
+            DockingContext foreign = new DockingContext((creationPane, id) -> Optional.empty(), STAGE_FACTORY);
 
             assertThrows(IllegalArgumentException.class,
                     () -> context.openDockable(foreign.createPane(), "editor:main", DockingPosition.CENTER));
@@ -348,7 +348,7 @@ public class DockingContextTest extends FxTestBase {
     public void mismatchedFactoryIdIsRejectedWithoutStateChange() {
         invoke(() -> {
             Dockable wrong = new Dockable("wrong", "Wrong", new Label());
-            DockingContext context = new DockingContext(id -> Optional.of(wrong), STAGE_FACTORY);
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(wrong), STAGE_FACTORY);
             DockingPane pane = context.createPane();
 
             assertThrows(IllegalStateException.class,
@@ -377,7 +377,7 @@ public class DockingContextTest extends FxTestBase {
     @Test
     public void closePolicyDefaultsToAllowedAndIsStored() {
         invoke(() -> {
-            DockingContext context = new DockingContext(id -> Optional.empty(), STAGE_FACTORY);
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.empty(), STAGE_FACTORY);
             Dockable dockable = new Dockable("a", "A", new Label());
 
             assertTrue(context.canCloseDockable(dockable));
@@ -555,7 +555,7 @@ public class DockingContextTest extends FxTestBase {
 
     @Test
     public void modelChangesOffTheFxThreadAreRejected() {
-        DockingContext context = invoke(() -> new DockingContext(id -> Optional.empty(), STAGE_FACTORY));
+        DockingContext context = invoke(() -> new DockingContext((creationPane, id) -> Optional.empty(), STAGE_FACTORY));
         DockingPane pane = invoke(context::createPane);
 
         assertThrows(IllegalStateException.class,

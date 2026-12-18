@@ -32,7 +32,7 @@ import static org.junit.Assert.*;
 public class DockingInternalFloatingTest extends FxTestBase {
 
     private DockingContext context() {
-        return new DockingContext(id -> Optional.of(new Dockable(id, id, new Region())), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Region())), pane -> {
             Stage stage = new Stage();
             stage.setScene(new Scene(pane));
             return stage;
@@ -236,7 +236,7 @@ public class DockingInternalFloatingTest extends FxTestBase {
     @Test
     public void floatingFrameClipsOversizedContent() {
         runFx(() -> {
-            DockingContext context = new DockingContext(id -> Optional.of(new Dockable(id, id,
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id,
                     id.equals("a") ? new Pane(new Rectangle(800, 500, Color.RED)) : new Region())), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(pane));
@@ -348,7 +348,7 @@ public class DockingInternalFloatingTest extends FxTestBase {
             context.floatTabGroupInternally("a", new Rectangle2D(20, 25, 300, 180));
             context.floatDockableInternally("c", new Rectangle2D(600, 400, 200, 150));
             DockingLayout saved = context.getLayout();
-            DockingContext restored = new DockingContext(id -> id.equals("a")
+            DockingContext restored = new DockingContext((creationPane, id) -> id.equals("a")
                     ? Optional.of(new Dockable(id, id, new Region())) : Optional.empty(), p -> {
                 throw new AssertionError("Internal floating must not create stages");
             });

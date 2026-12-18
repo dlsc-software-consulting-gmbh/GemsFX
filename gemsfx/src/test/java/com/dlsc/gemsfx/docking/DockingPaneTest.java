@@ -106,7 +106,7 @@ public class DockingPaneTest extends FxTestBase {
     }
 
     private static DockingContext context(Dockable... dockables) {
-        return new DockingContext(id -> {
+        return new DockingContext((creationPane, id) -> {
             for (Dockable d : dockables) {
                 if (d.getId().equals(id)) {
                     return Optional.of(d);
@@ -237,7 +237,7 @@ public class DockingPaneTest extends FxTestBase {
     @Test
     public void maximizedPaneRejectsDockingMovesIntoOutOfAndWithinIt() {
         runFx(() -> {
-            DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> new Stage());
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             Dockable a = context.openDockable(pane, "a", DockingPosition.CENTER).orElseThrow();
             context.openDockable(pane, "b", DockingPosition.CENTER);
@@ -278,7 +278,7 @@ public class DockingPaneTest extends FxTestBase {
     public void maximizedPaneRejectsInternalAndWindowFloatingWithoutCreatingStages() {
         runFx(() -> {
             AtomicInteger stages = new AtomicInteger();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> {
                 stages.incrementAndGet();
                 Stage stage = new Stage();
                 stage.setScene(new Scene(pane));
@@ -1486,7 +1486,7 @@ public class DockingPaneTest extends FxTestBase {
     public void openingDockableMovesFocusAfterStructuralRebuild() {
         DockingPane pane = invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new StackPane(new TextField()))),
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new StackPane(new TextField()))),
                     floating -> new Stage());
             DockingPane result = context.createPane();
             context.openDockable(result, "a", DockingPosition.CENTER);
@@ -1521,7 +1521,7 @@ public class DockingPaneTest extends FxTestBase {
     public void openingDockableTransfersFocusFromReplacedTabHeader() {
         DockingPane pane = invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new StackPane(new TextField()))),
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new StackPane(new TextField()))),
                     floating -> new Stage());
             DockingPane result = context.createPane();
             context.openDockable(result, "a", DockingPosition.CENTER);
@@ -1626,7 +1626,7 @@ public class DockingPaneTest extends FxTestBase {
     public void floatingPaneSynchronizesFocusWithItsActiveDockable() {
         DockingPane floating = invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new TextField())),
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new TextField())),
                     pane -> {
                         Stage stage = new Stage();
                         stage.setScene(new Scene(new StackPane(pane), 600, 400));

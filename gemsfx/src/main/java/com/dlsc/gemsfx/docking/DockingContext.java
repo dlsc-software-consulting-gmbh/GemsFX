@@ -560,7 +560,7 @@ public class DockingContext {
             return Optional.of(existing);
         }
 
-        Optional<Dockable> created = Objects.requireNonNull(dockableFactory.create(id),
+        Optional<Dockable> created = Objects.requireNonNull(dockableFactory.create(pane, id),
                 "dockableFactory must not return null");
         if (created.isEmpty()) {
             logDecision("open", pane, id, null, position, false, "dockable factory could not resolve the ID");
@@ -794,11 +794,22 @@ public class DockingContext {
         DockingPane restoredPrimaryPane;
 
         try {
+            restoredPrimaryPane = mountedPrimaryPane == null ? createFactoryPane() : mountedPrimaryPane;
+            replacementPanes.add(restoredPrimaryPane);
             for (DockingLayout.PaneLayout paneLayout : layout.getPanes()) {
-                DockingLayoutNode normalized = normalizeNode(paneLayout.getRoot(), resolvedDockables, unresolvedDockables);
+                DockingPane destinationPane = restoredPrimaryPane;
+                if (paneLayout != primaryLayout) {
+                    destinationPane = createFactoryPane();
+                    if (!replacementPanes.add(destinationPane)) {
+                        throw new IllegalArgumentException("paneFactory must return a fresh pane");
+                    }
+                }
+                DockingLayoutNode normalized = normalizeNode(destinationPane, paneLayout.getRoot(),
+                        resolvedDockables, unresolvedDockables);
                 List<DockingFloatingGroup> floating = new ArrayList<>();
                 for (DockingFloatingGroup group : paneLayout.getFloatingGroups()) {
-                    DockingLayoutNode tabs = normalizeNode(group.getTabs(), resolvedDockables, unresolvedDockables);
+                    DockingLayoutNode tabs = normalizeNode(destinationPane, group.getTabs(),
+                            resolvedDockables, unresolvedDockables);
                     if (tabs instanceof DockingLayoutNode.Tabs) {
                         floating.add(group.withTabs((DockingLayoutNode.Tabs) tabs));
                     }
@@ -818,10 +829,7 @@ public class DockingContext {
                     continue;
                 }
 
-                DockingPane replacementPane = createFactoryPane();
-                if (!replacementPanes.add(replacementPane)) {
-                    throw new IllegalArgumentException("paneFactory must return a fresh pane");
-                }
+                DockingPane replacementPane = destinationPane;
                 replacementPane.restoreLayout(normalized, floating, resolvedDockables);
                 Stage replacementStage = null;
                 DockingLayout.StageBounds stageBounds = paneLayout.getStageBounds();
@@ -839,10 +847,6 @@ public class DockingContext {
                     replacementStage.setHeight(stageBounds.getHeight());
                 }
                 plans.add(PanePlan.floating(paneLayout.getPaneId(), replacementPane, replacementStage));
-            }
-            restoredPrimaryPane = mountedPrimaryPane == null ? createFactoryPane() : mountedPrimaryPane;
-            if (mountedPrimaryPane == null && !replacementPanes.add(restoredPrimaryPane)) {
-                throw new IllegalArgumentException("paneFactory must return a fresh pane");
             }
         } catch (RuntimeException | Error ex) {
             for (Stage stage : replacementStages) {
@@ -1335,7 +1339,7 @@ public class DockingContext {
      * with their preceding divider (the following divider for the first child), transferring their
      * space to a neighbor. Splits with fewer than two surviving children are collapsed.
      */
-    private DockingLayoutNode normalizeNode(DockingLayoutNode node,
+    private DockingLayoutNode normalizeNode(DockingPane pane, DockingLayoutNode node,
                                             Map<String, Dockable> resolvedDockables,
                                             Set<String> unresolvedDockables) {
         if (node instanceof DockingLayoutNode.Empty) {
@@ -1345,7 +1349,7 @@ public class DockingContext {
             DockingLayoutNode.Tabs tabs = (DockingLayoutNode.Tabs) node;
             List<String> resolvedIds = new ArrayList<>();
             for (String id : tabs.getDockableIds()) {
-                Dockable dockable = resolveDockable(id, resolvedDockables, unresolvedDockables);
+                Dockable dockable = resolveDockable(pane, id, resolvedDockables, unresolvedDockables);
                 if (dockable != null) {
                     resolvedIds.add(id);
                 }
@@ -1361,7 +1365,7 @@ public class DockingContext {
         DockingTree.validateSnapshotNode(split);
         List<DockingLayoutNode> children = new ArrayList<>();
         for (DockingLayoutNode child : split.getChildren()) {
-            children.add(normalizeNode(child, resolvedDockables, unresolvedDockables));
+            children.add(normalizeNode(pane, child, resolvedDockables, unresolvedDockables));
         }
         List<Double> positions = new ArrayList<>(split.getDividerPositions());
         for (int i = children.size() - 1; i >= 0; i--) {
@@ -1386,7 +1390,8 @@ public class DockingContext {
      * current restore. Factory results must retain the requested ID so the saved layout and the
      * context's ownership mappings refer to the same dockable.
      */
-    private Dockable resolveDockable(String id, Map<String, Dockable> resolvedDockables, Set<String> unresolvedDockables) {
+    private Dockable resolveDockable(DockingPane pane, String id, Map<String, Dockable> resolvedDockables,
+                                     Set<String> unresolvedDockables) {
         Dockable existing = resolvedDockables.get(id);
         if (existing != null) {
             return existing;
@@ -1395,7 +1400,7 @@ public class DockingContext {
             return null;
         }
 
-        Optional<Dockable> created = Objects.requireNonNull(dockableFactory.create(id),
+        Optional<Dockable> created = Objects.requireNonNull(dockableFactory.create(pane, id),
                 "dockableFactory must not return null");
         if (created.isEmpty()) {
             unresolvedDockables.add(id);

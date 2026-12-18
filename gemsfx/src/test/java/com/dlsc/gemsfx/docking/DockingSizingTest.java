@@ -23,7 +23,7 @@ import static org.junit.Assert.*;
 public class DockingSizingTest extends FxTestBase {
 
     private static DockingContext context() {
-        return new DockingContext(id -> Optional.of(new Dockable(id, id, new Region())), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Region())), pane -> {
             Stage stage = new Stage();
             stage.setScene(new Scene(pane));
             return stage;
@@ -53,7 +53,7 @@ public class DockingSizingTest extends FxTestBase {
         runFx(() -> {
             for (DockingPosition side : List.of(DockingPosition.LEFT, DockingPosition.RIGHT,
                     DockingPosition.TOP, DockingPosition.BOTTOM)) {
-                DockingContext context = new DockingContext(id -> {
+                DockingContext context = new DockingContext((creationPane, id) -> {
                     Dockable dockable = new Dockable(id, id, new Region());
                     dockable.setPreferredDockingSize(DockingSize.weight(0.2));
                     return Optional.of(dockable);

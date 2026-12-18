@@ -31,7 +31,7 @@ public class DockingContextRestoreTest extends FxTestBase {
 
     private static DockingContext context(Map<String, Dockable> dockables, AtomicInteger stageFactoryCalls,
                                           AtomicReference<List<Stage>> createdStages) {
-        return new DockingContext(id -> Optional.ofNullable(dockables.get(id)), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.ofNullable(dockables.get(id)), pane -> {
             stageFactoryCalls.incrementAndGet();
             Stage stage = new Stage();
             stage.setScene(new Scene(new StackPane(pane), 300, 200));
@@ -170,7 +170,7 @@ public class DockingContextRestoreTest extends FxTestBase {
                 return false;
             });
             Map<String, Dockable> factory = new HashMap<>(Map.of("a", retained, "b", replaced, "c", removed));
-            DockingContext context = new DockingContext(id -> Optional.ofNullable(factory.get(id)), pane -> new Stage());
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.ofNullable(factory.get(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             context.openDockable(pane, "a", DockingPosition.CENTER);
             context.openDockable(pane, "b", DockingPosition.CENTER);
@@ -206,7 +206,7 @@ public class DockingContextRestoreTest extends FxTestBase {
         runFx(() -> {
             Dockable dockable = dockable("a");
             AtomicReference<DockingPane> seenDuringPreflight = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> {
                 seenDuringPreflight.set(dockable.getDockingPane());
                 throw new IllegalStateException("stage failure");
             });
@@ -230,7 +230,7 @@ public class DockingContextRestoreTest extends FxTestBase {
             Dockable dockable = dockable("a");
             List<Stage> stages = new ArrayList<>();
             AtomicReference<DockingPane> hostWhenShown = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane)));
                 stage.setOnShown(event -> hostWhenShown.set(dockable.getDockingPane()));
@@ -258,7 +258,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void repeatedRestoreRendersFreshContentInMountedSplitAndTabbedGroups() {
         invoke(() -> {
             Map<String, Dockable> created = new HashMap<>();
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 Dockable dockable = dockable(id);
                 created.put(id, dockable);
                 return Optional.of(dockable);
@@ -344,7 +344,7 @@ public class DockingContextRestoreTest extends FxTestBase {
         invoke(() -> {
             Map<String, Dockable> created = new HashMap<>();
             List<Stage> stages = new ArrayList<>();
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 Dockable dockable = dockable(id);
                 created.put(id, dockable);
                 return Optional.of(dockable);
@@ -385,7 +385,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     @Test
     public void emptyContextSnapshotCanBeRestored() {
         invoke(() -> {
-            DockingContext context = new DockingContext(id -> Optional.empty(), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.empty(), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 300, 200));
                 return stage;
@@ -407,7 +407,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restoreReportsUnresolvedDockableIdsAndCollapsesEmptyStructures() {
         invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> id.equals("editor:main")
+                    (creationPane, id) -> id.equals("editor:main")
                             ? Optional.of(new Dockable(id, "Editor", new Label()))
                             : Optional.empty(),
                     pane -> {
@@ -438,7 +438,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     @Test
     public void unresolvedMiddleGroupsGiveTheirSpaceToThePreviousSibling() {
         runFx(() -> {
-            DockingContext context = new DockingContext(id -> id.equals("missing")
+            DockingContext context = new DockingContext((creationPane, id) -> id.equals("missing")
                     ? Optional.empty() : Optional.of(dockable(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             DockingLayoutNode.Split split = new DockingLayoutNode.Split(Orientation.HORIZONTAL, List.of(
@@ -460,7 +460,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restoreRejectsDuplicateDockableIdsWithoutChangingCurrentLayout() {
         invoke(() -> {
             Dockable existing = dockable("existing");
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 if (id.equals("existing")) {
                     return Optional.of(existing);
                 }
@@ -491,7 +491,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restoreRejectsDividerOutsideClosedIntervalWithoutChangingCurrentLayout() {
         invoke(() -> {
             Dockable existing = dockable("existing");
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 if (id.equals("existing")) {
                     return Optional.of(existing);
                 }
@@ -520,7 +520,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restorePropagatesDockableFactoryExceptionWithoutChangingCurrentLayout() {
         invoke(() -> {
             Dockable existing = dockable("existing");
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 if (id.equals("existing")) {
                     return Optional.of(existing);
                 }
@@ -552,7 +552,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restorePropagatesStageFactoryExceptionAndClosesCreatedReplacementStages() {
         invoke(() -> {
             Dockable existing = dockable("existing");
-            DockingContext context = new DockingContext(id -> Optional.of(id.equals("existing") ? existing : dockable(id)),
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(id.equals("existing") ? existing : dockable(id)),
                     pane -> {
                         Stage stage = new Stage();
                         stage.setScene(new Scene(new StackPane(pane)));
@@ -564,7 +564,7 @@ public class DockingContextRestoreTest extends FxTestBase {
 
             AtomicInteger created = new AtomicInteger();
             AtomicInteger hidden = new AtomicInteger();
-            DockingContext restoring = new DockingContext(id -> Optional.of(dockable(id)), restorePane -> {
+            DockingContext restoring = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), restorePane -> {
                 int call = created.incrementAndGet();
                 if (call == 2) {
                     throw new IllegalStateException("stage-failure");
@@ -603,7 +603,7 @@ public class DockingContextRestoreTest extends FxTestBase {
             Map<String, Dockable> dockables = new HashMap<>();
             dockables.put("before", dockable("before"));
             dockables.put("after", dockable("after"));
-            DockingContext context = new DockingContext(id -> Optional.ofNullable(dockables.get(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.ofNullable(dockables.get(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 300, 200));
                 return stage;
@@ -639,7 +639,7 @@ public class DockingContextRestoreTest extends FxTestBase {
             dockables.put("main", dockable("main"));
             dockables.put("float", dockable("float"));
             AtomicReference<List<Stage>> created = new AtomicReference<>(new ArrayList<>());
-            DockingContext context = new DockingContext(id -> Optional.ofNullable(dockables.get(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.ofNullable(dockables.get(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 300, 200));
                 created.get().add(stage);
@@ -670,7 +670,7 @@ public class DockingContextRestoreTest extends FxTestBase {
             dockables.put("main", dockable("main"));
             dockables.put("float", dockable("float"));
             AtomicReference<Stage> floatingStage = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.ofNullable(dockables.get(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.ofNullable(dockables.get(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 300, 200));
                 floatingStage.set(stage);
@@ -703,7 +703,7 @@ public class DockingContextRestoreTest extends FxTestBase {
     public void restoreClosesCreatedStageWhenHostValidationFails() {
         invoke(() -> {
             AtomicReference<Stage> created = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(new Label("wrong root")), 300, 200));
                 stage.show();
@@ -732,7 +732,7 @@ public class DockingContextRestoreTest extends FxTestBase {
             Map<String, Dockable> dockables = new HashMap<>();
             dockables.put("a", dockable("a"));
             dockables.put("b", dockable("b"));
-            DockingContext context = new DockingContext(id -> Optional.ofNullable(dockables.get(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.ofNullable(dockables.get(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 300, 200));
                 return stage;

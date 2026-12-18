@@ -107,7 +107,7 @@ public class DockingPaneApp extends GemApplication {
     public void start(Stage stage) {
         super.start(stage);
 
-        DockableFactory dockableFactory = this::createDockable;
+        DockableFactory dockableFactory = (pane, id) -> createDockable(id);
         DockingStageFactory stageFactory = pane -> createFloatingStage(stage, pane);
         DockingContext context = new DockingContext(dockableFactory, stageFactory);
         DockingInspector inspector = new DockingInspector(context);

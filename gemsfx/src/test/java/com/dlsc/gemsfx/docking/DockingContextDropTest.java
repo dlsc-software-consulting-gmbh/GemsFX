@@ -19,7 +19,7 @@ import static org.junit.Assert.*;
 public class DockingContextDropTest extends FxTestBase {
 
     private static DockingContext context() {
-        return new DockingContext(id -> Optional.of(dockable(id)), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> {
             throw new AssertionError("A drop must not create a floating window");
         });
     }

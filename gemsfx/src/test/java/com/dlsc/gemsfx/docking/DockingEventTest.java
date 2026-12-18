@@ -18,7 +18,7 @@ import static org.junit.Assert.*;
 public class DockingEventTest extends FxTestBase {
 
     private static DockingContext newContext() {
-        return new DockingContext(id -> Optional.of(new Dockable(id, id, new Label(id))), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), pane -> {
             Stage stage = new Stage();
             stage.setScene(new Scene(pane));
             return stage;
@@ -127,7 +127,7 @@ public class DockingEventTest extends FxTestBase {
             AtomicBoolean disposed = new AtomicBoolean();
             AtomicBoolean observedBeforeDisposal = new AtomicBoolean();
             AtomicInteger laterHandlers = new AtomicInteger();
-            DockingContext context = new DockingContext(id -> Optional.of(new Dockable(id, id, new Label()) {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Label()) {
                 @Override
                 protected void dispose() {
                     disposed.set(true);
@@ -194,7 +194,7 @@ public class DockingEventTest extends FxTestBase {
                     disposed.set(true);
                 }
             };
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(pane));
                 return stage;
