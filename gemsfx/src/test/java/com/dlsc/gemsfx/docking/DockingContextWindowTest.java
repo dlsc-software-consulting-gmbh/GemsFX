@@ -56,7 +56,7 @@ public class DockingContextWindowTest extends FxTestBase {
         runFx(() -> {
             Dockable editor = dockable("editor");
             DockingContext context = new DockingContext(
-                    id -> Optional.of(id.equals("editor") ? editor : dockable(id)), pane -> {
+                    (creationPane, id) -> Optional.of(id.equals("editor") ? editor : dockable(id)), pane -> {
                         Stage stage = new Stage();
                         stage.setScene(new Scene(new StackPane(pane), 400, 300));
                         stage.show();
@@ -101,7 +101,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void dockableLocatesSceneWithoutAStage() {
         runFx(() -> {
             Dockable dockable = dockable("popup");
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> new Stage());
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> new Stage());
             DockingPane pane = context.createPane();
             context.openDockable(pane, "popup", DockingPosition.CENTER);
             Popup popup = new Popup();
@@ -130,7 +130,7 @@ public class DockingContextWindowTest extends FxTestBase {
         runFx(() -> {
             Dockable moving = dockable("moving");
             DockingContext context = new DockingContext(
-                    id -> Optional.of(id.equals("moving") ? moving : dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(id.equals("moving") ? moving : dockable(id)), pane -> new Stage());
             DockingPane source = context.createPane();
             DockingPane destination = context.createPane();
             context.openDockable(source, "moving", DockingPosition.CENTER);
@@ -150,7 +150,7 @@ public class DockingContextWindowTest extends FxTestBase {
     }
 
     private static DockableFactory factoryFor(List<Dockable> dockables, AtomicInteger calls) {
-        return id -> {
+        return (creationPane, id) -> {
             calls.incrementAndGet();
             for (Dockable dockable : dockables) {
                 if (dockable.getId().equals(id)) {
@@ -255,7 +255,7 @@ public class DockingContextWindowTest extends FxTestBase {
     @Test
     public void maximizedPaneDoesNotStartNativeTabOrGroupDockingDrags() {
         runFx(() -> {
-            DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> new Stage());
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             Dockable a = context.openDockable(pane, "a", DockingPosition.CENTER).orElseThrow();
             context.openDockable(pane, "b", DockingPosition.RIGHT);
@@ -283,7 +283,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void maximizingDuringADragClearsPreviewsAndRejectsSourceAndTargetMoves() {
         runFx(() -> {
             for (boolean wholeGroup : new boolean[]{false, true}) {
-                DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> {
+                DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> {
                     throw new AssertionError("A rejected drag must not create a floating window");
                 });
                 DockingPane source = context.createPane();
@@ -343,7 +343,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void customTabHeadersCanBeDraggedBetweenPanes() {
         runFx(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             context.setTabFactory(dockable -> new Label("Custom " + dockable.getTitle()));
             DockingPane source = context.createPane();
             context.openDockable(source, "a", DockingPosition.CENTER);
@@ -369,12 +369,12 @@ public class DockingContextWindowTest extends FxTestBase {
     public void dragFromAnotherContextDoesNotMoveALocalDockableWithTheSameId() {
         runFx(() -> {
             DockingContext sourceContext = new DockingContext(
-                    id -> Optional.of(dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane source = sourceContext.createPane();
             sourceContext.openDockable(source, "console", DockingPosition.CENTER);
             renderWithEventSkin(source);
             DockingContext targetContext = new DockingContext(
-                    id -> Optional.of(dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane target = targetContext.createPane();
             targetContext.openDockable(target, "editor", DockingPosition.CENTER);
             targetContext.openDockable(target, "console", DockingPosition.CENTER);
@@ -393,7 +393,7 @@ public class DockingContextWindowTest extends FxTestBase {
     @Test
     public void floatingADockableShowsTheStageWhenTheFactoryDoesNot() {
         runFx(() -> {
-            DockingContext context = new DockingContext(id -> Optional.of(dockable(id)), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable(id)), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 400, 300));
                 return stage;
@@ -652,7 +652,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void actionsFadeWithTabAndContentAreaHover() throws InterruptedException {
         DockingPane pane = invoke(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(dockable(id)), floatingPane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), floatingPane -> new Stage());
             DockingPane created = context.createPane();
             context.openDockable(created, "a", DockingPosition.CENTER).orElseThrow().setOnHelp(() -> {});
             context.openDockable(created, "b", DockingPosition.CENTER).orElseThrow().setOnHelp(() -> {});
@@ -758,7 +758,7 @@ public class DockingContextWindowTest extends FxTestBase {
     @Test
     public void menuKeepsActionsVisibleWhileOpenAndClosesWhenItemsAreCleared() throws InterruptedException {
         DockingPane pane = invoke(() -> {
-            DockingContext context = new DockingContext(id -> {
+            DockingContext context = new DockingContext((creationPane, id) -> {
                 Dockable dockable = dockable(id);
                 dockable.getMenuItems().add(new MenuItem("Inspect"));
                 return Optional.of(dockable);
@@ -822,7 +822,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void titleTooltipsFollowTruncationResizingAndRenaming() {
         runFx(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             context.openDockable(pane, "a", DockingPosition.CENTER);
             context.openDockable(pane, "b", DockingPosition.CENTER);
@@ -865,7 +865,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void lastTabHasNoRightSeparatorAfterSelectionAndClosing() {
         runFx(() -> {
             DockingContext context = new DockingContext(
-                    id -> Optional.of(dockable(id)), pane -> new Stage());
+                    (creationPane, id) -> Optional.of(dockable(id)), pane -> new Stage());
             DockingPane pane = context.createPane();
             Dockable first = context.openDockable(pane, "a", DockingPosition.CENTER).orElseThrow();
             Dockable second = context.openDockable(pane, "b", DockingPosition.CENTER).orElseThrow();
@@ -892,7 +892,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void changingDockableTitleUpdatesTabAndAccessibilityText() {
         invoke(() -> {
             Dockable dockable = dockable("a");
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> new Stage());
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> new Stage());
             DockingPane pane = context.createPane();
             context.openDockable(pane, "a", DockingPosition.CENTER);
             layout(pane);
@@ -1138,7 +1138,7 @@ public class DockingContextWindowTest extends FxTestBase {
             Dockable a = dockable("a");
             Stage unrelatedOwner = new Stage();
             AtomicReference<Stage> floatingStageRef = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(a), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(a), pane -> {
                 Stage floating = new Stage();
                 floating.initOwner(unrelatedOwner);
                 floating.setScene(new Scene(new StackPane(pane), 200, 120));
@@ -1194,7 +1194,7 @@ public class DockingContextWindowTest extends FxTestBase {
     public void stageFactoryFailureDoesNotLeaveCandidatePaneInContext() {
         invoke(() -> {
             Dockable a = dockable("a");
-            DockingContext context = new DockingContext(id -> Optional.of(a), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(a), pane -> {
                 throw new IllegalStateException("stage-failure");
             });
             DockingPane host = context.createPane();
@@ -1214,7 +1214,7 @@ public class DockingContextWindowTest extends FxTestBase {
         invoke(() -> {
             Dockable a = dockable("a");
             AtomicReference<Stage> candidate = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(a), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(a), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new Label("not the pane")));
                 stage.show();
@@ -1389,7 +1389,7 @@ public class DockingContextWindowTest extends FxTestBase {
             };
             dockable.setCloseable(false);
             AtomicReference<Stage> stageRef = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 200, 120));
                 stageRef.set(stage);
@@ -1433,7 +1433,7 @@ public class DockingContextWindowTest extends FxTestBase {
                 return false;
             });
             AtomicReference<Stage> stageRef = new AtomicReference<>();
-            DockingContext context = new DockingContext(id -> Optional.of(dockable), pane -> {
+            DockingContext context = new DockingContext((creationPane, id) -> Optional.of(dockable), pane -> {
                 Stage stage = new Stage();
                 stage.setScene(new Scene(new StackPane(pane), 200, 120));
                 stageRef.set(stage);

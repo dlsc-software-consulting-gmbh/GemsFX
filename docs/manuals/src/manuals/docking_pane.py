@@ -70,11 +70,11 @@ MANUAL = Manual(
             "Getting started",
             [
                 Para(
-                    "A docking setup starts with two factories: one that creates dockables by ID "
+                    "A docking setup starts with two factories: one that creates dockables for a destination pane and ID "
                     "and one that returns a stage hosting each floating pane."
                 ),
                 Code(
-                    """DockableFactory dockableFactory = id -> {
+                    """DockableFactory dockableFactory = (pane, id) -> {
     if ("editor".equals(id)) {
         return Optional.of(new Dockable("editor", "Editor", new TextArea()));
     }
@@ -98,6 +98,11 @@ DockingPane pane = context.createPane();
 context.openDockable(pane, "editor", DockingPosition.CENTER);
 context.openDockable(pane, "inspector", DockingPosition.RIGHT);""",
                     caption="Minimal setup with an ID-based factory, an initial 300-pixel Inspector width, and a shared stage factory.",
+                ),
+                Para(
+                    "The dockable factory receives the actual destination pane when opening a view or restoring a layout. "
+                    "That pane may not yet be populated or attached to a scene. Moving an already-open dockable "
+                    "reuses the instance without invoking the factory again."
                 ),
                 Figure(
                     f"{G}/interactions.svg",
@@ -659,7 +664,7 @@ if (!result.getUnresolvedDockableIds().isEmpty()) {
                 Numbered(
                     [
                         "Define a stable ID catalog for all dockables your app can create.",
-                        "Implement <font face='Courier'>DockableFactory</font> that maps IDs to new Dockable instances.",
+                        "Implement <font face='Courier'>DockableFactory</font> that accepts the destination pane and maps IDs to new Dockable instances.",
                         "Set <font face='Courier'>preferredDockingSize</font> on selected dockables in the factory to demonstrate pane-relative weights or initial pixel sizes.",
                         "Implement one shared <font face='Courier'>DockingStageFactory</font> that wraps supplied panes in app-specific stage chrome.",
                         "Create one DockingContext, one primary DockingPane, and open the initial dockables.",

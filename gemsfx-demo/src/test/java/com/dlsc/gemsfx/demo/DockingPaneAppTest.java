@@ -738,7 +738,7 @@ public class DockingPaneAppTest {
         runFx(() -> {
             for (boolean atlanta : List.of(false, true)) {
                 DockingPaneApp app = new DockingPaneApp();
-                DockingContext context = new DockingContext(app::createDockable, pane -> new Stage());
+                DockingContext context = new DockingContext((creationPane, id) -> app.createDockable(id), pane -> new Stage());
                 DockingPane pane = context.createPane();
                 for (String id : List.of("navigator", "editor", "console")) {
                     context.openDockable(pane, id, DockingPosition.CENTER).orElseThrow().setOnHelp(() -> {});
@@ -888,7 +888,7 @@ public class DockingPaneAppTest {
         runFx(() -> {
             DockingPaneApp app = new DockingPaneApp();
             DockingContext context = new DockingContext(
-                    id -> Optional.of(new Dockable(id, id, new Group())), pane -> null);
+                    (creationPane, id) -> Optional.of(new Dockable(id, id, new Group())), pane -> null);
             DockingPane pane = context.createPane();
             HBox statusBar = app.createStatusBar(pane);
             Label active = (Label) statusBar.getChildren().getLast();
@@ -966,7 +966,7 @@ public class DockingPaneAppTest {
     public void activeGroupUsesAccentColorWhileOtherSelectedTabsStayNeutral() throws Exception {
         runFx(() -> {
             DockingPaneApp app = new DockingPaneApp();
-            DockingContext context = new DockingContext(app::createDockable, pane -> null);
+            DockingContext context = new DockingContext((creationPane, id) -> app.createDockable(id), pane -> null);
             DockingPane pane = context.createPane();
             context.openDockable(pane, "editor", DockingPosition.CENTER);
             context.openDockable(pane, "inspector", DockingPosition.RIGHT);
@@ -997,7 +997,7 @@ public class DockingPaneAppTest {
     public void rocketAndTargetContentColorsDoNotOverrideTabHeaderColors() throws Exception {
         runFx(() -> {
             DockingPaneApp app = new DockingPaneApp();
-            DockingContext context = new DockingContext(app::createDockable, pane -> null);
+            DockingContext context = new DockingContext((creationPane, id) -> app.createDockable(id), pane -> null);
             DockingPane pane = context.createPane();
             Dockable drag = context.openDockable(pane, "drag", DockingPosition.CENTER).orElseThrow();
             Dockable drop = context.openDockable(pane, "drop", DockingPosition.CENTER).orElseThrow();

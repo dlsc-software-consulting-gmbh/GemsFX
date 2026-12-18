@@ -19,7 +19,7 @@ import static org.junit.Assert.*;
 public class DockingSelectionModelTest extends FxTestBase {
 
     private static DockingContext newContext() {
-        return new DockingContext(id -> Optional.of(new Dockable(id, id, new Label(id))), pane -> {
+        return new DockingContext((creationPane, id) -> Optional.of(new Dockable(id, id, new Label(id))), pane -> {
             Stage stage = new Stage();
             stage.setScene(new Scene(pane));
             return stage;
