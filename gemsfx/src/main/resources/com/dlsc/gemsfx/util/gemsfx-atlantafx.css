@@ -3025,6 +3025,10 @@
     -fx-background-color: -color-accent-emphasis;
 }
 
+.docking-pane .docking-tab-insertion-preview {
+    -fx-background-color: -color-accent-emphasis;
+}
+
 .docking-pane .docking-pane-edge-target {
     -fx-background-color: -color-bg-default;
     -fx-border-color: -color-accent-emphasis;
