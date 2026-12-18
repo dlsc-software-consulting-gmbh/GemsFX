@@ -12,7 +12,7 @@
     "scripts": {
         "test": "echo \"Error: no test specified\" && exit 1"
     },
-    "version": "4.19.2",
+    "version": "4.20.0",
     "jdeploy": {
         "args": [
             "-Djavafx.enablePreview=true",
@@ -30,7 +30,7 @@
             }
         ],
         "javaVersion": "27",
-        "jar": "target/gemsfx-showcase-4.19.2.jar",
+        "jar": "target/gemsfx-showcase-4.20.0.jar",
         "javafx": true,
         "title": "GemsFX Showcase Application",
         "platformBundlesEnabled": false,
