@@ -115,6 +115,9 @@ public class PaymentOptionView extends ImageView {
             case MONERO:
                 fileName = "Monero";
                 break;
+            case NANO:
+                fileName = "Nano";
+                break;
             case NETELLER:
                 fileName = "Neteller";
                 break;
@@ -406,6 +409,10 @@ public class PaymentOptionView extends ImageView {
          * The Monero payment option.
          */
         MONERO,
+        /**
+         * The Nano (XNO) payment option.
+         */
+        NANO,
         /**
          * The Neteller payment provider.
          */

@@ -66,6 +66,20 @@ public class PaymentOptionViewTest extends FxTestBase {
     }
 
     @Test
+    public void testNanoImageInBothThemes() {
+        PaymentOptionView view = invoke(PaymentOptionView::new);
+        for (PaymentOptionView.Theme theme : PaymentOptionView.Theme.values()) {
+            runFx(() -> {
+                view.setTheme(theme);
+                view.setOption(PaymentOptionView.Option.NANO);
+            });
+            waitForFxEvents();
+            String url = invoke(() -> view.getImage().getUrl());
+            assertTrue(url, url.endsWith("paymentoptions/Nano-" + theme.name().toLowerCase() + ".png"));
+        }
+    }
+
+    @Test
     public void testOptionEnumValues() {
         // Ensure the enum constants exist
         assertNotNull(PaymentOptionView.Option.MASTERCARD);
